@@ -6,10 +6,12 @@
 // states; GoToDevicesHomeScreen, RefreshDevices, GoToAddAHubScreen, GoToAddHubSuccessScreen,
 // GoToSpecificDeviceEvent, GoToEditDeviceScreen, GoToAboutDeviceScreen, GoToDeviceSettingsEvent
 // and the error recovery. The sensor screens' states and events (sensors list, sensor page, its
-// rename, coordinates and About, and the three Add Sensor steps).
+// rename, coordinates and About, and the three Add Sensor steps). The pairing wizard's state and
+// GoToConnectHubBloc.
 // PORT-GAP: GoBackNDevicesStatesEvent, and the other states and events, which arrive with the
-// screens they show (firmware, pairing, history: GoToSensorHistoryEvent among them).
+// screens they show (firmware, history: GoToSensorHistoryEvent among them).
 
+import { baseUrlHttp } from '../../config/environment';
 import type { Device } from '../../models/device';
 import type { Sensor } from '../../models/sensor';
 import type { AddSensorData } from '../../screens/sensors/addSensor/AddSensor';
@@ -84,6 +86,17 @@ export class IsShowingADeviceState extends DevicesState {
 
   get props() {
     return [...super.props, this.device, this.refresh];
+  }
+}
+
+/** The hub Wi-Fi pairing wizard (HubConnectWidget), for this hub. Poppable. */
+export class IsConnectingHubState extends DevicesState {
+  constructor(readonly device: Device) {
+    super();
+  }
+
+  get props() {
+    return [...super.props, this.device];
   }
 }
 
@@ -343,6 +356,22 @@ export class GoToSpecificDeviceEvent implements DevicesEvent {
       refresh => new IsShowingADeviceState(this.device, refresh),
       () => setDevice(this.device.id),
     );
+  }
+}
+
+/**
+ * Into the pairing wizard (frontend/lib/bloc/devices/events/go_to_connect_hub_bloc.dart):
+ * deliberately fetch-first, unlike every
+ * other navigation. The loading screen, then the hub fetched fresh (setDevice: the health request,
+ * then the hub), then the wizard. On Django for now, as the whole wizard is.
+ */
+export class GoToConnectHubBloc implements DevicesEvent {
+  constructor(readonly device: Device) {}
+
+  async handleEvent(_bloc: DevicesBloc, emit: Emitter<DevicesState>) {
+    emit(new IsLoadingDevicesScreenState());
+    const refreshedDevice = await setDevice(this.device.id, baseUrlHttp());
+    emit(new IsConnectingHubState(refreshedDevice));
   }
 }
 

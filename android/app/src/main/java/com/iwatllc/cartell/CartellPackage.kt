@@ -14,6 +14,8 @@ class CartellPackage : ReactPackage {
           PackageInfoModule(reactContext),
           LocalAuthModule(reactContext),
           GeolocatorModule(reactContext),
+          WifiIotModule(reactContext),
+          NetworkInfoModule(reactContext),
       )
 
   override fun createViewManagers(

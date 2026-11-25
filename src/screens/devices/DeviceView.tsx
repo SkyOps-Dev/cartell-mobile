@@ -35,9 +35,10 @@
 // whatever the answer.
 //
 // Built on Node, with Django closed (decided 2026-11-05): opening the page (with its health
-// request), the pull, rename, delete and Open Gate go to Node. Hub Settings opens Hub settings and
-// Sensors the hub's Sensors list; the other buttons and Check for updates open screens not built
-// yet, and do nothing.
+// request), the pull, rename, delete and Open Gate go to Node. Hub Settings opens Hub settings,
+// Sensors the hub's Sensors list, and Connect HUB (only while the hub is offline) the Wi-Fi
+// pairing wizard (on Django for now); the other buttons and Check for updates open screens not
+// built yet, and do nothing.
 
 import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -69,6 +70,7 @@ import {
 } from '../../services/requests/deviceRequests';
 import {
   GoToAboutDeviceScreen,
+  GoToConnectHubBloc,
   GoToDeviceSettingsEvent,
   GoToDevicesHomeScreen,
   GoToEditDeviceScreen,
@@ -267,7 +269,7 @@ export function DeviceView({
                     <IconButtonRowEntry
                       isEnabled={!device.device.isConnected}
                       onTap={() => {
-                        // PORT-GAP: GoToConnectHubBloc(device) (Wi-Fi pairing, its own step).
+                        readDevicesBloc().add(new GoToConnectHubBloc(device));
                       }}
                       label="Connect HUB"
                       iconData={FontAwesomeIcons.rss}

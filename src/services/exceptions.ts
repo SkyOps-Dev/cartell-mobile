@@ -39,6 +39,16 @@ export const UnableToGetWifiInfoException = coded(
 export const UnableToUpdateSensorEventsException = coded(
   'UnableToUpdateSensorEventsException',
 );
+
+/**
+ * frontend/lib/utilities/Exceptions/HubExceptions.dart's GenericPairToWifiException: a hub Wi-Fi
+ * pairing failure, with its code and the message shown.
+ */
+export class GenericPairToWifiException extends CodedException {
+  constructor(cause: string, readonly errorMessage: string) {
+    super('GenericPairToWifiException', cause);
+  }
+}
 export const FailedToAutologinException = coded('FailedToAutologinException');
 /** Thrown by the NavBar when no user has been fetched (AccountExceptions.dart). */
 export const NoUserObjectFound = coded('NoUserObjectFound');
@@ -106,3 +116,25 @@ export const IdDoesNotMatchForSomeReasonException = coded(
 export const TypeDoesNotMatchForSomeReasonException = coded(
   'TypeDoesNotMatchForSomeReasonException',
 );
+
+/** dart:io's SocketException(message): a hub UDP send or bind that failed. */
+export class SocketException extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'SocketException';
+  }
+  toString() {
+    return `SocketException: ${this.message}`;
+  }
+}
+
+/** Dart's ArgumentError(message) (dart:core), as Encryption.encryptDataBytes throws it. */
+export class ArgumentError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ArgumentError';
+  }
+  toString() {
+    return `Invalid argument(s): ${this.message}`;
+  }
+}

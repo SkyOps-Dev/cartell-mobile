@@ -69,7 +69,7 @@ test('isLocationServiceEnabled comes from CartellGeolocator', async () => {
   expect(await isLocationServiceEnabled()).toBe(false);
 });
 
-test("getCurrentPosition asks for a high-accuracy fix with geolocator's request settings and no permission request", async () => {
+test("getCurrentPosition watches for a high-accuracy fix with geolocator's request settings and no permission request", async () => {
   const Geolocation = jest.requireMock(
     '@react-native-community/geolocation',
   ).default;
@@ -82,11 +82,79 @@ test("getCurrentPosition asks for a high-accuracy fix with geolocator's request 
     authorizationLevel: 'whenInUse',
     locationProvider: 'playServices',
   });
-  expect(Geolocation.getCurrentPosition.mock.calls[0][2]).toEqual({
+  expect(Geolocation.watchPosition.mock.calls[0][2]).toEqual({
     enableHighAccuracy: true,
     interval: 5000,
     fastestInterval: 5000,
     distanceFilter: 0,
     maximumAge: 5000,
+  });
+  // The first position ends the watch.
+  expect(Geolocation.clearWatch).toHaveBeenCalledWith(1000);
+});
+
+describe('getCurrentPosition waits as geolocator does', () => {
+  type Ok = (p: { coords: { latitude: number; longitude: number } }) => void;
+  type Fail = (e: { code: number; message: string }) => void;
+  const Geolocation = () =>
+    jest.requireMock('@react-native-community/geolocation').default;
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  let ok: Ok;
+  let fail: Fail;
+  beforeEach(() => {
+    Geolocation().watchPosition.mockImplementationOnce((s: Ok, f: Fail) => {
+      ok = s;
+      fail = f;
+      return 1001;
+    });
+    Geolocation().clearWatch.mockClear();
+  });
+
+  test('through "not available" while location stays on, to the first fix', async () => {
+    let settled = false;
+    const position = getCurrentPosition().finally(() => (settled = true));
+    fail({
+      code: 2,
+      message: 'Location not available (FusedLocationProvider).',
+    });
+    await flush();
+    fail({
+      code: 2,
+      message: 'Location not available (FusedLocationProvider).',
+    });
+    await flush();
+    expect(settled).toBe(false);
+    expect(Geolocation().clearWatch).not.toHaveBeenCalled();
+    ok({ coords: { latitude: 31.5, longitude: 74.3 } });
+    expect(await position).toEqual({ latitude: 31.5, longitude: 74.3 });
+    expect(Geolocation().clearWatch).toHaveBeenCalledWith(1001);
+  });
+
+  test('"not available" with location turned off rejects', async () => {
+    NativeModules.CartellGeolocator.isLocationServiceEnabled.mockResolvedValueOnce(
+      false,
+    );
+    const position = getCurrentPosition();
+    fail({
+      code: 2,
+      message: 'Location not available (FusedLocationProvider).',
+    });
+    await expect(position).rejects.toMatchObject({ code: 2 });
+    expect(Geolocation().clearWatch).toHaveBeenCalledWith(1001);
+  });
+
+  test('a refused permission rejects at once', async () => {
+    const position = getCurrentPosition();
+    fail({ code: 1, message: 'Location permission was not granted.' });
+    await expect(position).rejects.toMatchObject({ code: 1 });
+    expect(Geolocation().clearWatch).toHaveBeenCalledWith(1001);
+  });
+
+  test('a later fix after it settled changes nothing', async () => {
+    const position = getCurrentPosition();
+    ok({ coords: { latitude: 1, longitude: 2 } });
+    ok({ coords: { latitude: 3, longitude: 4 } });
+    expect(await position).toEqual({ latitude: 1, longitude: 2 });
+    expect(Geolocation().clearWatch).toHaveBeenCalledTimes(1);
   });
 });

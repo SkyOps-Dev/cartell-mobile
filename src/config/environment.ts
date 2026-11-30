@@ -104,6 +104,19 @@ export function nodeBaseUrlHttp(): string {
     : `http://${nodeBaseDomain}`;
 }
 
+// The hub's server address, written into it when pairing and checked against what it reports. The
+// hub must dial the server the app's hub commands go to (Node since F07), so it follows
+// nodeBaseUrlHttp()'s rule: Node's API address, which passes hubs on to Node's gateway
+// (HUB_GATEWAY_URL), else Django's.
+export function nodeBaseUrlWs(): string {
+  if (nodeBaseDomain === '' || config.baseDomain !== defaultBaseDomain) {
+    return baseUrlWs();
+  }
+  return config.shouldUseTLS
+    ? `wss://${nodeBaseDomain}`
+    : `ws://${nodeBaseDomain}`;
+}
+
 export function baseUrlWs(): string {
   return config.shouldUseTLS
     ? `wss://${config.baseDomain}`

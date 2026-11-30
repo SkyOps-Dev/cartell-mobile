@@ -474,14 +474,20 @@ describe('Edit Coordinates', () => {
       'Location access is turned off for Cartell. Turn it on in Settings > Cartell > Location, or type the coordinates in by hand.',
     ],
     [
-      'no fix',
-      () =>
+      'no fix (location turned off while waiting)',
+      () => {
+        geolocator()
+          .isLocationServiceEnabled.mockResolvedValueOnce(true)
+          .mockResolvedValueOnce(false);
         jest
           .requireMock('@react-native-community/geolocation')
-          .default.getCurrentPosition.mockImplementationOnce(
-            (_ok: unknown, fail: (e: unknown) => void) =>
-              fail({ code: 2, message: 'Location not available' }),
-          ),
+          .default.watchPosition.mockImplementationOnce(
+            (_ok: unknown, fail: (e: unknown) => void) => {
+              fail({ code: 2, message: 'Location not available' });
+              return 1000;
+            },
+          );
+      },
       'Could not get a location fix. Move somewhere with a clearer view of the sky and try again, or type the coordinates in by hand.',
     ],
   ])(

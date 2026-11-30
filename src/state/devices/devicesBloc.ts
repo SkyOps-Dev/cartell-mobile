@@ -11,7 +11,6 @@
 // The pairing wizard's state and GoToConnectHubBloc.
 // PORT-GAP: GoBackNDevicesStatesEvent (bloc/devices/events/go_back_n_states_event.dart).
 
-import { baseUrlHttp } from '../../config/environment';
 import type { Device } from '../../models/device';
 import { Event } from '../../models/event';
 import type { Firmware, FirmwareUpdate } from '../../models/firmware';
@@ -442,14 +441,14 @@ export class GoToSpecificDeviceEvent implements DevicesEvent {
  * Into the pairing wizard (frontend/lib/bloc/devices/events/go_to_connect_hub_bloc.dart):
  * deliberately fetch-first, unlike every
  * other navigation. The loading screen, then the hub fetched fresh (setDevice: the health request,
- * then the hub), then the wizard. On Django for now, as the whole wizard is.
+ * then the hub), then the wizard.
  */
 export class GoToConnectHubBloc implements DevicesEvent {
   constructor(readonly device: Device) {}
 
   async handleEvent(_bloc: DevicesBloc, emit: Emitter<DevicesState>) {
     emit(new IsLoadingDevicesScreenState());
-    const refreshedDevice = await setDevice(this.device.id, baseUrlHttp());
+    const refreshedDevice = await setDevice(this.device.id);
     emit(new IsConnectingHubState(refreshedDevice));
   }
 }

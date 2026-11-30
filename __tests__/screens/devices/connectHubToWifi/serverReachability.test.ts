@@ -172,7 +172,7 @@ describe('awaitServerReachable', () => {
 });
 
 describe('probeServerReachable', () => {
-  test("any answer from Django's /test/, whatever its status, is reachable", async () => {
+  test("any answer from the server's /test/, whatever its status, is reachable", async () => {
     const { requests } = installFakeServer({ 'GET /test/': { status: 500 } });
     expect(await probeServerReachable()).toBeInstanceOf(ServerReachable);
     expect(requests.map(r => `${r.method} ${r.path}`)).toEqual(['GET /test/']);

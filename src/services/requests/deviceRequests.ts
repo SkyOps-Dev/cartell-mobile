@@ -4,10 +4,9 @@
 // startFwUpdateAndGetFileSize, and for hub Wi-Fi pairing probeHubRegistration, from
 // frontend/lib/services/requests/device_requests.dart (spec 04 §5). Flutter sends them to Django;
 // here they go to Node, which serves them since F05 (the hub messages since F07, the firmware start
-// since F12). probeHubRegistration still goes to Django: the pairing wizard is built against Django
-// first and moved to Node as a step of its own.
+// since F12). The pairing wizard, built against Django first, moved to Node on 2026-11-30.
 
-import { baseUrlHttp, nodeBaseUrlHttp } from '../../config/environment';
+import { nodeBaseUrlHttp } from '../../config/environment';
 import { Device, parseDevice } from '../../models/device';
 import type { Json } from '../../models/jsonParser';
 import {
@@ -39,7 +38,7 @@ export async function probeHubRegistration(
 ): Promise<HubRegistrationCheck> {
   try {
     const response = await new NetworkHelper(
-      `${baseUrlHttp()}/devices/${device.id}/`,
+      `${nodeBaseUrlHttp()}/devices/${device.id}/`,
     ).getSecureData();
     if (response.statusCode < 200 || response.statusCode >= 300) {
       // PORT-GAP: log.w('Registration probe got HTTP ${res.statusCode}').
@@ -80,16 +79,13 @@ export async function fetchDevices(): Promise<Device[]> {
  * server asks the hub, over its live connection, to report in. A status of 300 or more (a hub that
  * is not connected answers 400) is reported (70a42) and otherwise ignored.
  */
-export async function queryHubHealth(
-  deviceId: number,
-  server: string = nodeBaseUrlHttp(),
-): Promise<void> {
+export async function queryHubHealth(deviceId: number): Promise<void> {
   const status = await new AuthRequestManager().auth();
   if (status.failed) {
     throw new Error('An error occurred, please try again.');
   }
   const response = await new NetworkHelper(
-    `${server}/devices/${deviceId}/message/get_health/`,
+    `${nodeBaseUrlHttp()}/devices/${deviceId}/message/get_health/`,
   ).postSecureData({ body: {} });
   if (response.statusCode < 300) {
     // PORT-GAP: log.i(response.body); log.i('successful query').
@@ -186,21 +182,17 @@ export async function setPairingModeRequest(
 /**
  * One hub, fresh: auth() → the health request → GET /devices/{id}/ (Node, which serves it since
  * F05) → 200: the hub through the Device parser, merged into the cached one. A failed auth() is
- * reported as a54db and any other status as e412a; both throw. `server` is Node by default; the
- * pairing wizard's entry passes Django's address, as the whole wizard is on Django for now.
+ * reported as a54db and any other status as e412a; both throw.
  */
-export async function setDevice(
-  deviceId: number,
-  server: string = nodeBaseUrlHttp(),
-): Promise<Device> {
+export async function setDevice(deviceId: number): Promise<Device> {
   const status = await new AuthRequestManager().auth();
   if (status.failed) {
     reportError(new NoHubInformationAvailableException('Error Code a54db:'));
     throw new NoHubInformationAvailableException('Failed to load data');
   }
-  await queryHubHealth(deviceId, server);
+  await queryHubHealth(deviceId);
   const response = await new NetworkHelper(
-    `${server}/devices/${deviceId}/`,
+    `${nodeBaseUrlHttp()}/devices/${deviceId}/`,
   ).getSecureData();
   if (response.statusCode === 200) {
     // PORT-GAP: log.i(response.body).

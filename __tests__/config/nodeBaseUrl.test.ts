@@ -1,4 +1,4 @@
-// Not ported from Flutter: covers nodeBaseUrlHttp(), the per-endpoint switch to the Node backend
+// Not ported from Flutter: covers nodeBaseUrlHttp() and nodeBaseUrlWs(), the per-endpoint switch to the Node backend
 // (node_backend/CLAUDE.md §1).
 
 type Environment = typeof import('../../src/config/environment');
@@ -30,6 +30,9 @@ describe('nodeBaseUrlHttp', () => {
     });
     expect(environment.nodeBaseUrlHttp()).toBe('http://192.168.100.29:8001');
     expect(environment.baseUrlHttp()).toBe('http://192.168.100.29:8000');
+    // The hub is given Node's address too, so it reaches the server its commands go to.
+    expect(environment.nodeBaseUrlWs()).toBe('ws://192.168.100.29:8001');
+    expect(environment.baseUrlWs()).toBe('ws://192.168.100.29:8000');
   });
 
   test('is Django’s address when the env has no nodeBaseDomain (test, beta, live)', () => {
@@ -39,6 +42,7 @@ describe('nodeBaseUrlHttp', () => {
       envIdentifier: 'LIVE',
     });
     expect(environment.nodeBaseUrlHttp()).toBe('https://cartellap.com');
+    expect(environment.nodeBaseUrlWs()).toBe('wss://cartellap.com');
   });
 
   test('follows the Debug Info panel off the developer’s server', () => {
@@ -50,5 +54,6 @@ describe('nodeBaseUrlHttp', () => {
     environment.config.baseDomain = 'test.cartellap.com';
     environment.config.shouldUseTLS = true;
     expect(environment.nodeBaseUrlHttp()).toBe('https://test.cartellap.com');
+    expect(environment.nodeBaseUrlWs()).toBe('wss://test.cartellap.com');
   });
 });

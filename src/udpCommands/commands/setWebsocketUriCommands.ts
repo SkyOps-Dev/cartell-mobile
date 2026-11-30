@@ -7,7 +7,7 @@ import {
   getStringFromData,
   setDataFromString,
 } from './abstractUdpCommand';
-import { baseUrlWs } from '../../config/environment';
+import { nodeBaseUrlWs } from '../../config/environment';
 
 export class ReadWebsocketUri extends AbstractUdpCommand {
   static readonly type = '000A00E0';
@@ -83,10 +83,10 @@ export class SaveWebsocketUri extends AbstractUdpCommand {
     super(SaveWebsocketUri.type, SaveWebsocketUri.frameLength, data);
   }
 
-  /** With no `uri`, the server this build talks to: "<baseUrlWs>/hub/". */
+  /** With no `uri`, the server this build's hubs belong to: "<nodeBaseUrlWs>/hub/". */
   static generate({ uri }: { uri?: string } = {}): SaveWebsocketUri {
     const command = new SaveWebsocketUri();
-    command.uri = uri ?? `${baseUrlWs()}/hub/`;
+    command.uri = uri ?? `${nodeBaseUrlWs()}/hub/`;
     return command.generateFrame();
   }
 

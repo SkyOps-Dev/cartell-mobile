@@ -4,7 +4,7 @@
 
 import { Icons } from '../../../components/icons/iconData';
 import type { IconData } from '../../../components/icons/iconData';
-import { baseUrlHttp } from '../../../config/environment';
+import { nodeBaseUrlHttp } from '../../../config/environment';
 import {
   AbstractUdpCommand,
   GetFWVersion,
@@ -42,7 +42,7 @@ export function rssiIcon(level: number): IconData {
 const probeTimeoutMs = 15_000;
 
 /**
- * One GET of Django's /test/, straight to the server (no session, no maintenance check): any
+ * One GET of /test/ (Node's, as Django's), straight to the server (no session, no maintenance check): any
  * answer means the phone is back on a network that reaches it. 15 s, then `network`.
  */
 export async function probeServerReachable(): Promise<ServerReachabilityCheck> {
@@ -53,7 +53,7 @@ export async function probeServerReachable(): Promise<ServerReachabilityCheck> {
     controller.abort();
   }, probeTimeoutMs);
   try {
-    const response = await fetch(`${baseUrlHttp()}/test/`, {
+    const response = await fetch(`${nodeBaseUrlHttp()}/test/`, {
       signal: controller.signal as RequestInit['signal'],
     });
     // package:http's get reads the whole body before answering.

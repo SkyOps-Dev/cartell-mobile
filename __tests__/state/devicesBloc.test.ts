@@ -4,7 +4,7 @@
 
 import * as Keychain from 'react-native-keychain';
 
-import { baseUrlHttp } from '../../src/config/environment';
+import { nodeBaseUrlHttp } from '../../src/config/environment';
 import { AuthRequestManager } from '../../src/services/requests/authRequests';
 import { Result } from '../../src/services/result';
 import { SecureStorage } from '../../src/services/secureStorage';
@@ -371,7 +371,7 @@ test('Add Hub (poppable, and a second one is the same state), then the hub-added
 });
 
 describe('GoToConnectHubBloc (go_to_connect_hub_bloc.dart)', () => {
-  test('fetch-first: the loading screen, the hub fetched from Django, then the wizard', async () => {
+  test('fetch-first: the loading screen, the hub fetched fresh, then the wizard', async () => {
     const { fetchMock } = installFakeServer({
       'GET /maintenance-mode/': { status: 200 },
       'POST /auth/jwt/verify': { status: 200 },
@@ -396,14 +396,13 @@ describe('GoToConnectHubBloc (go_to_connect_hub_bloc.dart)', () => {
     const shown = states[2] as IsConnectingHubState;
     expect(shown.device.name).toBe('Front Gate');
     expect(shown.isPoppable).toBe(true);
-    // The wizard is on Django for now: both requests go to baseUrlHttp(). (The test env has no
-    // Node address, so this cannot tell the two apart; the call site passes baseUrlHttp().)
+    // Both requests go to Node (since 2026-11-30, with the rest of the wizard).
     const hubCalls = fetchMock.mock.calls
       .map(([url]) => url as string)
       .filter(url => url.includes(`/devices/${hub.id}/`));
     expect(hubCalls).toEqual([
-      `${baseUrlHttp()}/devices/${hub.id}/message/get_health/`,
-      `${baseUrlHttp()}/devices/${hub.id}/`,
+      `${nodeBaseUrlHttp()}/devices/${hub.id}/message/get_health/`,
+      `${nodeBaseUrlHttp()}/devices/${hub.id}/`,
     ]);
   });
 });

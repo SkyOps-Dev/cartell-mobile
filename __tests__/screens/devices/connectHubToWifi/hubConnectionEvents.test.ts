@@ -802,7 +802,7 @@ describe('the whole flow, joining the hub to the server confirming it', () => {
     await tick(10);
 
     expect(bloc.state).toBeInstanceOf(HubConnectedToWifiSuccessfullyState);
-    // The confirmation asked Django whether the hub is connected.
+    // The confirmation asked the server whether the hub is connected.
     expect(requests.map(r => `${r.method} ${r.path}`)).toContain(
       `GET /devices/${device.id}/`,
     );

@@ -239,7 +239,7 @@ beforeEach(() => {
   jest.useFakeTimers({ doNotFake: ['queueMicrotask'] });
   devicesBloc.add.mockClear();
   resetPopupsForTests();
-  // The reconnect wait after an abandon asks Django's /test/.
+  // The reconnect wait after an abandon asks the server's /test/.
   installFakeServer({ 'GET /test/': { status: 200 } });
   backHandlers.length = 0;
   jest

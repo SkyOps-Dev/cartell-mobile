@@ -12,8 +12,9 @@
 //   nothing on Android, so it stays on LocationManager, which with high accuracy waits for GPS
 //   alone and was seconds slower than Flutter. Its own permission requests are switched off: the
 //   steps above make them.
-//   One difference, in the library: when fused location reports "not available" while location
-//   is on (weak signal indoors), it fails at once ("Can't Get Location"); geolocator keeps waiting.
+//   The fix is read from the library's watch, not its one-shot request: the one-shot fails the
+//   moment fused location reports "not available" (a weak signal indoors, often for a second),
+//   where geolocator keeps waiting (2026-11-30, seen on the phone). See getCurrentPosition.
 
 import Geolocation from '@react-native-community/geolocation';
 import { NativeModules, PermissionsAndroid, Platform } from 'react-native';
@@ -93,9 +94,17 @@ export async function requestPermission(): Promise<LocationPermission> {
 
 let configured = false;
 
+/** The library's PositionError code for "no position right now". */
+const POSITION_UNAVAILABLE = 2;
+
 /**
  * Geolocator.getCurrentPosition(locationSettings: LocationSettings(accuracy: high)): one fix,
- * waiting as long as it takes. Rejects with the library's error when no fix can be had.
+ * waiting as long as it takes, read as the first position of a watch that is then cleared.
+ * "Not available" (code 2) is waited through while location stays on, as geolocator does:
+ * Android's FusedLocationClient errors on unavailability only when the location service is off;
+ * iOS's ignores kCLErrorLocationUnknown, which the library also reports as code 2 (as it does
+ * kCLErrorNetwork, which geolocator would report: waited through here). Anything else, a refused
+ * permission included, rejects with the library's error.
  * The request matches geolocator_android's (FusedLocationClient.buildLocationRequest with its
  * LocationOptions defaults): 5 s interval and minimum interval, 0 m distance filter, and a fix up
  * to one interval old accepted (Play services' implicit max update age), so a recent fix answers
@@ -114,13 +123,40 @@ export function getCurrentPosition(): Promise<{
     configured = true;
   }
   return new Promise((resolve, reject) => {
-    Geolocation.getCurrentPosition(
+    let watchId: number | null = null;
+    let settled = false;
+    const settle = (outcome: () => void) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      if (watchId !== null) {
+        Geolocation.clearWatch(watchId);
+      }
+      outcome();
+    };
+    watchId = Geolocation.watchPosition(
       position =>
-        resolve({
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-        }),
-      error => reject(error),
+        settle(() =>
+          resolve({
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+          }),
+        ),
+      error => {
+        if (error.code !== POSITION_UNAVAILABLE) {
+          settle(() => reject(error));
+          return;
+        }
+        isLocationServiceEnabled().then(
+          on => {
+            if (!on) {
+              settle(() => reject(error));
+            }
+          },
+          () => settle(() => reject(error)),
+        );
+      },
       {
         enableHighAccuracy: true,
         interval: 5000,
@@ -129,5 +165,9 @@ export function getCurrentPosition(): Promise<{
         maximumAge: 5000,
       },
     );
+    // A position (or refusal) delivered before watchPosition returned: its watch is cleared now.
+    if (settled) {
+      Geolocation.clearWatch(watchId);
+    }
   });
 }

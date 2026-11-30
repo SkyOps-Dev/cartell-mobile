@@ -65,9 +65,11 @@ jest.mock('@react-native-community/geolocation', () => ({
   __esModule: true,
   default: {
     setRNConfiguration: jest.fn(),
-    getCurrentPosition: jest.fn(success =>
-      success({ coords: { latitude: 40.7127753, longitude: -74.0059728 } }),
-    ),
+    watchPosition: jest.fn(success => {
+      success({ coords: { latitude: 40.7127753, longitude: -74.0059728 } });
+      return 1000;
+    }),
+    clearWatch: jest.fn(),
   },
 }));
 

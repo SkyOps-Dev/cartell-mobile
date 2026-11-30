@@ -5,7 +5,7 @@
 // One mechanism differs: dart:io's send throws a SocketException at once, react-native-udp's
 // reports it a moment later, so failed sends are counted as their rejections arrive.
 
-import { baseUrlWs } from '../../../../config/environment';
+import { nodeBaseUrlWs } from '../../../../config/environment';
 import { SocketException } from '../../../../services/exceptions';
 import { ImmediateTimer } from '../../../../services/immediateTimer';
 import { reportError } from '../../../../services/reportError';
@@ -233,7 +233,7 @@ export class FinishedConnectingEvent
       currentStep: this.currentStep,
       isVerified: this.isVerified,
       shouldCheckWsUrl: this.shouldCheckWsUrl(),
-      baseUrlWs: baseUrlWs(),
+      baseUrlWs: nodeBaseUrlWs(),
     });
     // PORT-GAP: Sentry.addBreadcrumb(category 'pairing', 'verification message <outcome>', data
     // {stage, messageType}, level error for an unknown message, info otherwise).

@@ -33,8 +33,8 @@ async function requireSession(
 }
 
 /**
- * auth() (b323c) → GET /profiles/me (no trailing slash: the server redirects it to /profiles/me/
- * and the request follows) → 200: the profile, else 9eae2.
+ * auth() (b323c) → GET /profiles/me/ → 200: the profile, else 9eae2.
+ * Use the canonical URL: iOS drops Authorization when following the slash redirect.
  */
 export async function setProfile(): Promise<Profile> {
   await requireSession(
@@ -45,7 +45,7 @@ export async function setProfile(): Promise<Profile> {
   const response = await new NetworkHelper(
     // On the Node backend since 2026-10-22; Node redirects the
     // missing slash as Django does.
-    `${nodeBaseUrlHttp()}/profiles/me`,
+    `${nodeBaseUrlHttp()}/profiles/me/`,
   ).getSecureData();
   if (response.statusCode === 200) {
     return parseProfile(JSON.parse(response.body));

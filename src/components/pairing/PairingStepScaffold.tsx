@@ -15,7 +15,7 @@
 //
 // The step and the exit come from the wizard through context (Flutter's Provider), not props.
 // Like Flutter's context.watch<PairingStep>(), a scaffold with no step above it throws while
-// rendering (Add Hub's profile failure page, quirk Q14).
+// rendering. Screens outside the wizard must use their own error UI.
 
 import React, { createContext, useContext } from 'react';
 import { StyleSheet, Text, View } from 'react-native';

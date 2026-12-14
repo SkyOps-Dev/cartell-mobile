@@ -59,10 +59,12 @@ const reported = () =>
   report.mock.calls.map(([error]) => (error as { cause?: string }).cause);
 
 describe('setProfile', () => {
-  test('GET /profiles/me on Django, without the trailing slash, parsed', async () => {
+  test('GET /profiles/me/ directly with authorization, avoiding the iOS redirect', async () => {
+    await SecureStorage.setAccessToken('profile-access-token');
     const { requests, fetchMock } = installFakeServer({
       'GET /maintenance-mode/': { status: 200 },
-      'GET /profiles/me': { status: 200, body: profileJson },
+      'GET /profiles/me': { status: 301 },
+      'GET /profiles/me/': { status: 200, body: profileJson },
     });
     const profile = await setProfile();
     expect(profile).toMatchObject({
@@ -78,15 +80,19 @@ describe('setProfile', () => {
       devices: [],
     });
     expect(sent(requests)).toEqual([
-      expect.objectContaining({ method: 'GET', path: '/profiles/me' }),
+      expect.objectContaining({
+        method: 'GET',
+        path: '/profiles/me/',
+        headers: { authorization: 'JWT profile-access-token' },
+      }),
     ]);
-    expect(fetchMock.mock.calls[1][0]).toBe(`${baseUrlHttp()}/profiles/me`);
+    expect(fetchMock.mock.calls[1][0]).toBe(`${baseUrlHttp()}/profiles/me/`);
   });
 
   test('any other status reports 9eae2 and throws', async () => {
     installFakeServer({
       'GET /maintenance-mode/': { status: 200 },
-      'GET /profiles/me': { status: 500 },
+      'GET /profiles/me/': { status: 500 },
     });
     await expect(setProfile()).rejects.toBeInstanceOf(
       NoAccountInformationFoundException,

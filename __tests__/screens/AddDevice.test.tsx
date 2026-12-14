@@ -77,7 +77,7 @@ function serve(register: Reply, extra: Record<string, Reply> = {}) {
   return installFakeServer({
     'GET /maintenance-mode/': { status: 200 },
     'POST /auth/jwt/verify': { status: 200 },
-    'GET /profiles/me': { status: 200, body: profile },
+    'GET /profiles/me/': { status: 200, body: profile },
     [`POST /locations/${LOCATION_ID}/devices/`]: register,
     ...extra,
   });
@@ -197,7 +197,7 @@ describe('Add Hub', () => {
     expect(screen.getByText('Submit')).toBeTruthy();
     expect(screen.getByText('Tap to Add Mac Address Manually')).toBeTruthy();
     expect(requests.map(r => `${r.method} ${r.path}`)).toContain(
-      'GET /profiles/me',
+      'GET /profiles/me/',
     );
   });
 
@@ -412,24 +412,29 @@ describe('Add Hub', () => {
     expect(events()[0]).toBeInstanceOf(GoToDevicesHomeScreen);
   });
 
-  test('a failed profile fetch pushes the pairing failure page, a grey error box (Q14); Submit then posts to location "null"', async () => {
+  test('a failed profile fetch shows an error and returns to Devices without a pairing provider', async () => {
     const { requests } = installFakeServer({
       'GET /maintenance-mode/': { status: 200 },
       'POST /auth/jwt/verify': { status: 200 },
-      'GET /profiles/me': { status: 500 },
+      'GET /profiles/me/': { status: 500 },
     });
     await show(<AddDevice />);
     expect(screen.getByText('Enter Hub Information')).toBeTruthy();
     await settle();
-    // FailureWidget outside the wizard: its scaffold finds no step and throws as it is built.
-    expect(screen.getByTestId('error-widget')).toBeTruthy();
+    expect(screen.getByText('Adding Hub Failed')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'An error occurred while adding a hub. If this continues to happen contact support.\n\nError: 15b12a',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('error-widget')).toBeNull();
     expect(screen.queryByText('Begin Pairing Again')).toBeNull();
-    await enterManually('Gate', 'aabbccddeeff');
-    await fireEvent.press(screen.getByText('Submit'));
+    await fireEvent.press(screen.getByText('Return to Devices'));
     await settle();
-    expect(requests.find(r => r.path.startsWith('/locations/'))?.path).toBe(
-      '/locations/null/devices/',
-    );
+    expect(screen.queryByText('Adding Hub Failed')).toBeNull();
+    expect(events()).toHaveLength(1);
+    expect(events()[0]).toBeInstanceOf(GoToDevicesHomeScreen);
+    expect(requests.some(r => r.path.startsWith('/locations/'))).toBe(false);
   });
 });
 

@@ -91,8 +91,8 @@ beforeEach(async () => {
     [`POST /devices/${hub.id}/message/get_health/`]: { status: 202 },
     [`GET /devices/${hub.id}/`]: { status: 200, body: hub },
     [`GET /sensors/${sensor.id}/`]: { status: 200, body: sensor },
-    'GET /activations': { status: 200, body: page },
-    [`GET /devices/${hub.id}/activations`]: { status: 200, body: page },
+    'GET /activations/': { status: 200, body: page },
+    [`GET /devices/${hub.id}/activations/`]: { status: 200, body: page },
     [`GET /sensors/${sensor.id}/activations/`]: { status: 200, body: page },
   }));
   await settle();
@@ -134,7 +134,7 @@ test('GoToEventHistoryScreen: an empty Event (checking), then the first page; po
   ]);
   expect(shown[0].event.results).toBeNull();
   expect(shown[1].event.results!.map(r => r.id)).toEqual([activation.id]);
-  expect(paths()).toEqual(['GET /activations']);
+  expect(paths()).toEqual(['GET /activations/']);
   expect(mainAppBloc.state.isPoppable).toBe(true);
 });
 
@@ -150,7 +150,8 @@ test('GoToSpecificDeviceHistoryEvent: checking, then the hub’s first page', as
     RefreshState.ready,
   ]);
   expect(shown[1].event.count).toBe(1);
-  expect(paths()).toEqual([`GET /devices/${hub.id}/activations`]);
+  expect(bloc.state).toBe(shown[1]);
+  expect(paths()).toEqual([`GET /devices/${hub.id}/activations/`]);
   expect(bloc.state.isPoppable).toBe(true);
 });
 

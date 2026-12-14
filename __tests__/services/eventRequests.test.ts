@@ -20,6 +20,7 @@ import {
   setSensorEventData,
 } from '../../src/services/requests/eventRequests';
 import { Result } from '../../src/services/result';
+import { SecureStorage } from '../../src/services/secureStorage';
 import { installFakeServer, RecordedRequest } from '../helpers/fakeServer';
 
 const keychain = (Keychain as unknown as { __store: Map<string, unknown> })
@@ -121,17 +122,24 @@ describe('the Event model', () => {
 });
 
 describe('setEventData', () => {
-  test('GET /activations on Node, without the slash', async () => {
+  test('GET /activations/ directly without an iOS authorization redirect', async () => {
+    await SecureStorage.setAccessToken('history-access-token');
     const { requests, fetchMock } = installFakeServer({
       'GET /maintenance-mode/': { status: 200 },
-      'GET /activations': { status: 200, body: page([activationJson()]) },
+      'GET /activations': { status: 301 },
+      'GET /activations/': { status: 200, body: page([activationJson()]) },
     });
     const event = await setEventData();
     expect(event.results).toHaveLength(1);
+    expect(sent(requests)[0].headers.authorization).toBe(
+      'JWT history-access-token',
+    );
     expect(sent(requests).map(r => `${r.method} ${r.path}`)).toEqual([
-      'GET /activations',
+      'GET /activations/',
     ]);
-    expect(fetchMock.mock.calls[1][0]).toBe(`${nodeBaseUrlHttp()}/activations`);
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      `${nodeBaseUrlHttp()}/activations/`,
+    );
   });
 
   test("follows the server's next link, its scheme set to the app's", async () => {
@@ -153,7 +161,7 @@ describe('setEventData', () => {
   test('anything but 200 reports 59538 and throws', async () => {
     installFakeServer({
       'GET /maintenance-mode/': { status: 200 },
-      'GET /activations': { status: 201, body: page([]) },
+      'GET /activations/': { status: 201, body: page([]) },
     });
     await expect(setEventData()).rejects.toBeInstanceOf(
       UnableToUpdateExceptions,
@@ -175,14 +183,19 @@ describe('setEventData', () => {
 });
 
 describe('setDeviceEvents and setSensorEventData', () => {
-  test('the hub: GET /devices/{id}/activations (no slash); 50748 / 24b87', async () => {
+  test('the hub: GET /devices/{id}/activations/ without a redirect; 50748 / 24b87', async () => {
+    await SecureStorage.setAccessToken('history-access-token');
     const { requests } = installFakeServer({
       'GET /maintenance-mode/': { status: 200 },
-      'GET /devices/21/activations': { status: 200, body: page([]) },
+      'GET /devices/21/activations': { status: 301 },
+      'GET /devices/21/activations/': { status: 200, body: page([]) },
     });
     await setDeviceEvents({ deviceID: 21 });
+    expect(sent(requests)[0].headers.authorization).toBe(
+      'JWT history-access-token',
+    );
     expect(sent(requests).map(r => r.path)).toEqual([
-      '/devices/21/activations',
+      '/devices/21/activations/',
     ]);
     installFakeServer({ 'GET /maintenance-mode/': { status: 200 } });
     await expect(setDeviceEvents({ deviceID: 21 })).rejects.toBeInstanceOf(

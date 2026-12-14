@@ -201,7 +201,7 @@ describe('All Event History', () => {
     jest.replaceProperty(Platform, 'OS', 'android');
     const { requests } = serve({
       'GET /devices/': { status: 200, body: [] },
-      'GET /activations': {
+      'GET /activations/': {
         status: 200,
         body: {
           count: 1,
@@ -229,7 +229,7 @@ describe('All Event History', () => {
     });
     await advance(3200);
     expect(sent(requests).sort()).toEqual(
-      ['GET /activations', 'GET /devices/'].sort(),
+      ['GET /activations/', 'GET /devices/'].sort(),
     );
     expect(screen.getByText('Refreshed')).toBeTruthy();
   });

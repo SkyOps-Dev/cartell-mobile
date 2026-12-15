@@ -29,7 +29,7 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSApplicationCategoryType</key>
-	<string/>
+	<string></string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSAppTransportSecurity</key>
@@ -39,16 +39,28 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
-	<key>NSFaceIDUsageDescription</key>
-	<string>Cartell uses Face ID to unlock the app so you can check your property without typing your password.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Camera permission is required for barcode scanning.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Cartell uses Face ID to unlock the app so you can check your property without typing your password.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Used to connect a HUB to your network.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>This app needs access to location information for storing and accessing locations of devices. </string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>This app needs access to location information for storing and accessing locations of devices. </string>
+	<key>RCTNewArchEnabled</key>
+	<true/>
+	<key>UIAppFonts</key>
+	<array>
+		<string>FontAwesome7Brands-Regular.otf</string>
+		<string>FontAwesome7Free-Regular.otf</string>
+		<string>FontAwesome7Free-Solid.otf</string>
+		<string>MaterialIcons-Regular.otf</string>
+		<string>DroidSansMono.ttf</string>
+		<string>SourceSansPro-Regular.ttf</string>
+		<string>CupertinoIcons.ttf</string>
+	</array>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UIBackgroundModes</key>
@@ -75,15 +87,5 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<false/>
-	<key>UIAppFonts</key>
-	<array>
-		<string>FontAwesome7Brands-Regular.otf</string>
-		<string>FontAwesome7Free-Regular.otf</string>
-		<string>FontAwesome7Free-Solid.otf</string>
-		<string>MaterialIcons-Regular.otf</string>
-		<string>DroidSansMono.ttf</string>
-		<string>SourceSansPro-Regular.ttf</string>
-		<string>CupertinoIcons.ttf</string>
-	</array>
 </dict>
 </plist>

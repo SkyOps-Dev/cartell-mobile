@@ -20,10 +20,6 @@
 //   validMacAddress: true. Neither state's canSubmit is read by the page.
 // Not ported: AddDeviceLoadingState and AddDeviceWarnAboutEditingState, which nothing emits.
 
-import React from 'react';
-
-import { ErrorWidgetBoundary } from '../../../components/ErrorWidget';
-import { pushPage } from '../../../components/layout/PageRoute';
 import { popPopup, showPopupMessage } from '../../../components/popups/popups';
 import { showToastPopup } from '../../../components/popups/toasts';
 import { scanQrCode } from '../../../components/forms/QrScanner';
@@ -39,9 +35,9 @@ import { setProfile } from '../../../services/requests/userRequests';
 import {
   type DevicesBloc,
   GoToAddHubSuccessScreen,
+  GoToDevicesHomeScreen,
 } from '../../../state/devices/devicesBloc';
 import { kCartellDarkGray } from '../../../theme/colors';
-import { FailureWidget } from '../connectHubToWifi/widgets/FailureWidget';
 import { ValueNotifier } from '../../../utilities/valueNotifier';
 
 // --- states ------------------------------------------------------------------------------
@@ -247,22 +243,22 @@ export class AddDeviceInitEvent implements BaseAddDeviceEvent {
 export class AddDeviceErrorEvent implements BaseAddDeviceEvent {
   constructor(readonly message: string, readonly code: string) {}
 
-  /**
-   * Navigator.push of the Wi-Fi pairing failure page, FailureWidget(message, code). Outside the
-   * wizard nothing provides its step number, so its scaffold throws as it is built and a release
-   * Flutter build shows its grey error box on that page instead (quirk Q14), as here.
-   */
-  async handle() {
-    pushPage(() =>
-      React.createElement(
-        ErrorWidgetBoundary,
-        null,
-        React.createElement(FailureWidget, {
-          message: this.message,
-          code: this.code,
-        }),
-      ),
-    );
+  /** Profile loading failed before pairing started, so no wizard context exists here. */
+  async handle(bloc: AddDeviceBloc) {
+    if (!bloc.page.mounted) {
+      return;
+    }
+    showPopupMessage({
+      title: 'Adding Hub Failed',
+      message: `${this.message}\n\nError: ${this.code}`,
+      okayButtonLabel: 'Return to Devices',
+      onOkay: () => {
+        popPopup();
+        if (bloc.page.mounted) {
+          bloc.page.readDevicesBloc().add(new GoToDevicesHomeScreen());
+        }
+      },
+    });
   }
 }
 

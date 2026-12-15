@@ -128,7 +128,7 @@ test('side menu → Account Settings: the skeleton, then the screen; its forms c
     'POST /auth/jwt/verify': { status: 200 },
     'GET /devices/': { status: 200, body: [] },
     'GET /auth/users/me/': { status: 200, body: user },
-    'GET /profiles/me': {
+    'GET /profiles/me/': {
       status: 200,
       body: {
         user: 1,
@@ -163,7 +163,7 @@ test('side menu → Account Settings: the skeleton, then the screen; its forms c
     .map(r => `${r.method} ${r.path}`)
     .filter(call => call !== 'GET /maintenance-mode/');
   expect(calls).toEqual(
-    expect.arrayContaining(['GET /auth/users/me/', 'GET /profiles/me']),
+    expect.arrayContaining(['GET /auth/users/me/', 'GET /profiles/me/']),
   );
   expect(screen.getByText('Umair SkyOps')).toBeTruthy();
   expect(screen.getByText('Enter Phone Number')).toBeTruthy();

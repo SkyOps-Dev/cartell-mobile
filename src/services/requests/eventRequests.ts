@@ -52,14 +52,14 @@ async function eventPage(
   throw new UnableToUpdateExceptions('Failed to load data');
 }
 
-/** setEventData: All Event History, `/activations` (no slash: the server redirects it). */
+/** setEventData: All Event History. Avoid redirects that drop Authorization on iOS. */
 export function setEventData({
   nextURL,
 }: { nextURL?: string | null } = {}): Promise<Event> {
   return eventPage(
     'Error Code 4b6cf:',
     'Error Message 59538:',
-    `${nodeBaseUrlHttp()}/activations`,
+    `${nodeBaseUrlHttp()}/activations/`,
     nextURL,
   );
 }
@@ -80,7 +80,7 @@ export function setSensorEventData({
   );
 }
 
-/** setDeviceEvents: a hub's history, `/devices/{id}/activations` (no slash: redirected). */
+/** setDeviceEvents: a hub's history, using the canonical URL to keep iOS authorization. */
 export function setDeviceEvents({
   deviceID,
   nextURL,
@@ -91,7 +91,7 @@ export function setDeviceEvents({
   return eventPage(
     'Error Code 24b87:',
     'Error Message 50748:',
-    `${nodeBaseUrlHttp()}/devices/${deviceID}/activations`,
+    `${nodeBaseUrlHttp()}/devices/${deviceID}/activations/`,
     nextURL,
   );
 }

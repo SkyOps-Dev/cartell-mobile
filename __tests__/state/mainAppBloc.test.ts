@@ -95,7 +95,7 @@ test('from another screen, still switches to the hubs screen', async () => {
   installFakeServer({
     'GET /maintenance-mode/': { status: 200 },
     'POST /auth/jwt/verify': { status: 200 },
-    'GET /activations': {
+    'GET /activations/': {
       status: 200,
       body: { count: 0, next: null, previous: null, results: [] },
     },

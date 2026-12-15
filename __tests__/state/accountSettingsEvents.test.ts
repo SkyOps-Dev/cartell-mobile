@@ -64,7 +64,7 @@ test('shows the skeleton at once, then the user and profile once both have lande
   installFakeServer({
     'GET /maintenance-mode/': { status: 200 },
     'GET /auth/users/me/': { status: 200, body: userJson },
-    'GET /profiles/me': { status: 200, body: profileJson },
+    'GET /profiles/me/': { status: 200, body: profileJson },
   });
   mainAppBloc.add(new GoToAccountSettingsScreen());
   expect(emitted).toHaveLength(1);
@@ -118,7 +118,7 @@ test('asks for both side by side, not one after the other', async () => {
       .map(r => r.path)
       .filter(path => path !== '/maintenance-mode/')
       .sort(),
-  ).toEqual(['/auth/users/me/', '/profiles/me']);
+  ).toEqual(['/auth/users/me/', '/profiles/me/']);
   answers.forEach(answer => answer());
   await settle();
   expect(emitted).toHaveLength(2);
@@ -128,7 +128,7 @@ test('a failed request goes to Hubs (the recovery), after both have finished', a
   installFakeServer({
     'GET /maintenance-mode/': { status: 200 },
     'GET /auth/users/me/': { status: 200, body: userJson },
-    'GET /profiles/me': { status: 500 },
+    'GET /profiles/me/': { status: 500 },
   });
   mainAppBloc.add(new GoToAccountSettingsScreen());
   await settle();
@@ -142,7 +142,7 @@ test('leaving while it loads is respected: nothing jumps back', async () => {
   installFakeServer({
     'GET /maintenance-mode/': { status: 200 },
     'GET /auth/users/me/': { status: 200, body: userJson },
-    'GET /profiles/me': { status: 200, body: profileJson },
+    'GET /profiles/me/': { status: 200, body: profileJson },
   });
   mainAppBloc.add(new GoToAccountSettingsScreen());
   mainAppBloc.add(new GoToHubsScreenEvent());

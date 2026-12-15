@@ -244,7 +244,7 @@ RCT_EXPORT_METHOD(authenticate
     case LAErrorBiometryNotAvailable:
       result = @"errorBiometricNotAvailable";
       break;
-    case LAErrorBiometryLockout:
+    case LAErrorBiometryLockout: {
       dispatch_async(dispatch_get_main_queue(), ^{
         [self showAlertWithMessage:StringOrNil(strings[@"lockOut"])
                 dismissButtonTitle:StringOrNil(strings[@"cancelButton"])
@@ -252,6 +252,7 @@ RCT_EXPORT_METHOD(authenticate
                         completion:completion];
       });
       return;
+    }
     default:
       result = @"errorNotAvailable";
       break;

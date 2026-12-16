@@ -43,6 +43,7 @@ require('react-native').NativeModules.CartellPackageInfo = {
   fromPlatform: jest.fn(async () => ({
     version: '1.12.5',
     buildNumber: '193',
+    appName: 'Cartell',
   })),
 };
 

@@ -43,6 +43,7 @@ import { SafeArea } from '../../../components/layout/SafeArea';
 import { Divider } from '../../../components/lists/Divider';
 import { popPopup, showAlertDialog } from '../../../components/popups/popups';
 import { CircularProgressIndicator } from '../../../components/progress/CircularProgressIndicator';
+import { requestUserFeedback } from '../../../components/UserFeedback';
 import { ScaffoldScrollView } from '../../../components/layout/ScaffoldScrollView';
 import type { Device } from '../../../models/device';
 import type { Firmware } from '../../../models/firmware';
@@ -226,9 +227,19 @@ export function UpdateDeviceScreen({
   const isFinished = hasSucceeded || hasFailed;
 
   const leave = () => {
-    // PORT-GAP: after a success, UserFeedback.requestUserFeedback(context,
-    // "Firmware Update Success", after) first (the feedback popup); `after` is what follows. Its
-    // flag is false outside debug builds (quirk Q32), so a release build goes straight on, as here.
+    // After a success, the feedback prompt first (with its flag off, as in every store build,
+    // straight on).
+    if (hasSucceeded) {
+      requestUserFeedback(
+        'Firmware Update Success',
+        () => {
+          listener.current?.close();
+          goBackToFirmware();
+        },
+        () => mounted.current,
+      );
+      return;
+    }
     listener.current?.close();
     goBackToFirmware();
   };

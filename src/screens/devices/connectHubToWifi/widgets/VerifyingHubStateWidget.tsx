@@ -66,9 +66,14 @@ function showHelpDialog() {
     okayButtonLabel: 'Look again',
     cancelButtonLabel: 'Contact support',
     onCancel: () => {
+      // Flutter's Navigator.popAndPushNamed(context, ContactUs.id) closes the dialog and then
+      // throws: the app has no named routes, so Help never opens and the error goes to Sentry
+      // (quirk Q1). Only the closing is copied.
       popPopup();
-      // PORT-GAP: Navigator.popAndPushNamed(context, ContactUs.id): after closing the popup,
-      // Flutter opens the Contact Us page (screens/misc/contact_us.dart).
+      // PORT-GAP: the error that throw sends to Sentry. Debug builds: FlutterError "Could not
+      // find a generator for route RouteSettings("contact_us", null) in the _WidgetsAppState. …"
+      // (widgets/app.dart _onUnknownRoute's assert); release builds skip the assert and throw
+      // "Null check operator used on a null value" (widget.onUnknownRoute!).
     },
   });
 }

@@ -24,6 +24,8 @@ export const MaterialColors = {
   black: '#000000',
   black54: 'rgba(0, 0, 0, 0.54)',
   grey: '#9E9E9E',
+  /** Colors.grey[850]. */
+  grey850: '#303030',
   red: '#F44336',
   /** Colors.redAccent (A200). */
   redAccent: '#FF5252',

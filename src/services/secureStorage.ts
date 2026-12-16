@@ -3,7 +3,6 @@
 // environment name, so each server keeps its own sign-in.
 //
 // Only what the screens built so far use is here.
-// PORT-GAP: reading and deleting the feedback flag (getShowFeedback / deleteShowFeedback).
 // PORT-GAP: the one-off migration that reads what the Flutter app stored (decision D4).
 
 import * as Keychain from 'react-native-keychain';
@@ -74,6 +73,22 @@ export const SecureStorage = {
   /** Stored as "true" / "false", as Dart's bool.toString writes it. */
   setShowFeedback: (showFeedback: boolean) =>
     write(keys.userFeedback(), String(showFeedback)),
+  /**
+   * The feedback prompt's flag, false when never written. Read with Dart's bool.parse, which
+   * accepts only "true" and "false" and throws on anything else.
+   */
+  getShowFeedback: async (): Promise<boolean> => {
+    const raw = (await read(keys.userFeedback())) ?? 'false';
+    if (raw === 'true') {
+      return true;
+    }
+    if (raw === 'false') {
+      return false;
+    }
+    throw new Error(`FormatException: Invalid boolean (${raw})`);
+  },
+  /** Flutter defines it and nothing calls it; ported for completeness. */
+  deleteShowFeedback: () => remove(keys.userFeedback()),
 
   /**
    * Whether the user has opted into unlocking with a biometric. Three-valued on purpose: null

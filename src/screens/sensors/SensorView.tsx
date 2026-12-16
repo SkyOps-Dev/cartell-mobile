@@ -82,6 +82,8 @@ import {
   GoToSpecificSensorAboutScreen,
 } from '../../state/devices/devicesBloc';
 import { useReadDevicesBloc } from '../../state/devices/DevicesBlocContext';
+import { GoToContactUsScreen } from '../../state/mainApp/mainAppBloc';
+import { useMainAppBloc } from '../../state/mainApp/MainAppBlocContext';
 import { RefreshState } from '../../state/genericBloc';
 import {
   ColorScheme,
@@ -114,6 +116,7 @@ export function SensorView({
   refresh = RefreshState.ready,
 }: Props) {
   const readDevicesBloc = useReadDevicesBloc();
+  const mainAppBloc = useMainAppBloc();
   const [currentSensor, setCurrentSensor] = useState(sensor);
   const [updatedAt, setUpdatedAt] = useState(() => new Date());
   const [width, onLayout] = useLayoutWidth();
@@ -257,8 +260,7 @@ export function SensorView({
                 <SensorFlaggedBanner
                   isBlacklisted={currentSensor.isBlacklisted}
                   onContactSupport={() => {
-                    // PORT-GAP: context.read<MainAppBloc>().add(GoToContactUsScreen()) (the Help
-                    // screen).
+                    mainAppBloc.add(new GoToContactUsScreen());
                   }}
                 />
                 <Text style={nameText}>{currentSensor.name}</Text>

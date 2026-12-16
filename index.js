@@ -14,6 +14,7 @@ import {
   nodeBaseUrlHttp,
 } from './src/config/environment';
 import { assertHubAddressIsSendable } from './src/config/hubAddress';
+import { readPackageInfoAtStartup } from './src/services/packageInfo';
 import { registerServices } from './src/services/startServices';
 import { initFirebase } from './src/utilities/notifications';
 
@@ -44,6 +45,10 @@ let servicesRegistered = false;
 AppRegistry.registerComponent(appName, () => {
   if (!servicesRegistered) {
     servicesRegistered = true;
+    // SentryFlutter.init's LoadReleaseIntegration reads the package details here in Flutter
+    // (main.dart sets no release), and package_info_plus keeps them: Help and the Debug Info panel
+    // then have them from their first frame. Read here for the same reason (PARITY_ISSUES P56).
+    readPackageInfoAtStartup();
     registerServices();
   }
   return App;

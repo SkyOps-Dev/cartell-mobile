@@ -31,6 +31,7 @@ import { AttemptLogOutEvent } from '../state/auth/authBloc';
 import { useAuthBloc } from '../state/auth/AuthBlocContext';
 import {
   GoToAccountSettingsScreen,
+  GoToContactUsScreen,
   GoToEventHistoryScreen,
   GoToHubsScreenEvent,
 } from '../state/mainApp/mainAppBloc';
@@ -127,7 +128,7 @@ export function NavBar() {
         {divider}
         {entry(FontAwesomeIcons.headset, 'Help', () => {
           dismissDrawerIfOpen();
-          // PORT-GAP: context.read<MainAppBloc>().add(GoToContactUsScreen()).
+          mainAppBloc.add(new GoToContactUsScreen());
         })}
         {divider}
         {entry(FontAwesomeIcons.arrowRightFromBracket, 'Log Out', () => {

@@ -31,6 +31,7 @@ import { FontAwesomeIcons } from '../../components/icons/iconData';
 import { showCupertinoModalPopup } from '../../components/popups/CupertinoModalPopup';
 import {
   PackageInfo,
+  keptPackageInfo,
   packageInfoFromPlatform,
 } from '../../services/packageInfo';
 import { reportError } from '../../services/reportError';
@@ -55,7 +56,9 @@ export function WelcomeScreen() {
   // platformDispatcher.views.first.physicalSize.height: the whole window, in physical pixels.
   const screenHeight = Dimensions.get('screen').height * PixelRatio.get();
 
-  const [packageInfo, setPackageInfo] = useState<PackageInfo | null>(null);
+  const [packageInfo, setPackageInfo] = useState<PackageInfo | null>(
+    keptPackageInfo,
+  );
   useEffect(() => {
     packageInfoFromPlatform().then(setPackageInfo, reportError);
   }, []);

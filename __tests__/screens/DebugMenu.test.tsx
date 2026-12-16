@@ -17,6 +17,7 @@ import {
 } from '../../src/config/environment';
 import { DebugMenu } from '../../src/screens/misc/DebugMenu';
 import { WelcomeScreen } from '../../src/screens/welcome/WelcomeScreen';
+import { resetPackageInfoForTests } from '../../src/services/packageInfo';
 import { reportError } from '../../src/services/reportError';
 import { SecureStorage } from '../../src/services/secureStorage';
 
@@ -173,6 +174,11 @@ describe('DebugMenu — Switch Environment', () => {
 });
 
 describe('WelcomeScreen — Open Debug Info', () => {
+  // The kept answer would outlive a test, and each test sets its own native answer.
+  beforeEach(() => {
+    resetPackageInfoForTests();
+  });
+
   async function mountWelcome() {
     await render(
       <>

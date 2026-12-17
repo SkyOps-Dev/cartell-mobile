@@ -35,3 +35,8 @@ apart (spec 21).
 
 These files started as copies of `frontend/envs/` on 2026-10-12. Keep them in step if a server
 or key changes.
+
+`sentryPublicKey` (the Sentry DSN) is deliberately empty in every file here, which turns Sentry
+off: Sentry is set up against the team's own Sentry project first (2026-12-16), so nothing from RN
+reaches the client's. Put the team's DSN in while testing; at the cutover, Flutter's key
+(`frontend/envs/`) goes back in.

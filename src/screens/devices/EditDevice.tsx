@@ -28,7 +28,7 @@ import { PopScope } from '../../components/layout/PopScope';
 import { SafeArea } from '../../components/layout/SafeArea';
 import { ScaffoldScrollView } from '../../components/layout/ScaffoldScrollView';
 import type { Device } from '../../models/device';
-import { reportError } from '../../services/reportError';
+import { reportUncaughtAsyncError } from '../../services/reportError';
 import { updateDeviceData } from '../../services/requests/deviceRequests';
 import { GoToSpecificDeviceEvent } from '../../state/devices/devicesBloc';
 import { useReadDevicesBloc } from '../../state/devices/DevicesBlocContext';
@@ -100,7 +100,7 @@ export function EditDevice({ device }: { device: Device }) {
                 <RoundedButton
                   padding={styles.buttonPadding}
                   onPressed={() => {
-                    updateDevice().catch(reportError);
+                    updateDevice().catch(reportUncaughtAsyncError);
                   }}
                   title="Submit"
                   buttonColor={kCartellBlue}

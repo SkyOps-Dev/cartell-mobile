@@ -52,7 +52,7 @@ const entryTitleStyle = { fontSize: 14 };
 
 export function NavBar() {
   // initState: the first user in DataPersistor<User>.
-  // PORT-GAP: read from the shared cache (DataPersistor<User>), not the side menu's stand-in.
+  // Read from the side menu's stand-in, not a shared cache (P60).
   const [currentUser] = React.useState(() => {
     const user = firstPersistedUser();
     if (user === undefined) {

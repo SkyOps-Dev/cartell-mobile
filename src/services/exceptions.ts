@@ -7,6 +7,15 @@ export class CodedException extends Error {
     super(cause);
     this.name = name;
   }
+
+  /**
+   * The Dart class's toString(), which is what Flutter's Sentry reports as the error's text and
+   * what a screen shows with `e.toString()`. Most of the app's exception classes declare none, so
+   * Object's "Instance of '<class>'": the "Error Code xxxxx:" never reaches the text.
+   */
+  dartToString(): string {
+    return `Instance of '${this.name}'`;
+  }
 }
 
 const coded = (name: string) =>
@@ -16,9 +25,20 @@ const coded = (name: string) =>
     }
   };
 
+/** A class whose Dart toString() is `<class>: <cause>`. */
+const describedCoded = (name: string) =>
+  class extends CodedException {
+    constructor(cause: string) {
+      super(name, cause);
+    }
+    dartToString() {
+      return `${name}: ${this.cause}`;
+    }
+  };
+
 /** Dart's async TimeoutException, as reported with the per-method timeout codes. */
-export const TimeoutException = coded('TimeoutException');
-export const NoAccountInformationFoundException = coded(
+export const TimeoutException = describedCoded('TimeoutException');
+export const NoAccountInformationFoundException = describedCoded(
   'NoAccountInformationFoundException',
 );
 export const StoredCredentialsException = coded('StoredCredentialsException');
@@ -67,18 +87,48 @@ export const FirmwareUpdateRejectedException = coded(
 );
 
 /**
- * Dart's `toString()` of an exception, as a screen shows it (`e.toString()`): the app's exception
- * classes declare none, so Object's "Instance of '<class>'"; any other error keeps its own text.
- * PORT-GAP: Dart's own texts for network failures (ClientException, SocketException) differ.
+ * Dart's `toString()` of an exception, as a screen shows it (`e.toString()`): most of the app's
+ * exception classes declare none, so Object's "Instance of '<class>'"; any other error keeps its
+ * own text.
+ * Not copied: Dart's own texts for network failures (ClientException, SocketException) differ
+ * (accepted difference, the developer's decision 2026-12-17, PARITY_ISSUES P60).
  */
 export function dartExceptionText(error: unknown): string {
-  if (error instanceof AuthExpiredException) {
+  return dartToString(error) ?? String(error);
+}
+
+/**
+ * The text Flutter's Sentry reports for an error the app reports (sentry 8.14.2 sends Dart's
+ * toString()), for the errors ported from a Dart class; undefined for any other, whose own message
+ * stands.
+ */
+export function dartToString(error: unknown): string | undefined {
+  if (error instanceof CodedException || error instanceof ReportedDartError) {
+    return error.dartToString();
+  }
+  if (
+    error instanceof TimeOutException ||
+    error instanceof OnHUBNetworkException ||
+    error instanceof SocketException ||
+    error instanceof ArgumentError
+  ) {
     return error.toString();
   }
-  if (error instanceof CodedException) {
-    return `Instance of '${error.name}'`;
+  return undefined;
+}
+
+/**
+ * An error Flutter reports from Dart or the Flutter framework itself, with its Dart type and
+ * toString() (the "Verify Sentry Setup" test exception; the pairing dialog's route error, Q1).
+ */
+export class ReportedDartError extends Error {
+  constructor(dartType: string, readonly dartText: string) {
+    super(dartText);
+    this.name = dartType;
   }
-  return String(error);
+  dartToString(): string {
+    return this.dartText;
+  }
 }
 export const FailedToAutologinException = coded('FailedToAutologinException');
 /** Thrown by the NavBar when no user has been fetched (AccountExceptions.dart). */
@@ -92,7 +142,10 @@ export const UnableToDeleteUserAccountException = coded(
 export const AccountInformationSetFailedException = coded(
   'AccountInformationSetFailedException',
 );
-export const AccountFetchFailedException = coded('AccountFetchFailedException');
+/** Its Dart toString() adds `[statusCode]` when given one; the app never gives one. */
+export const AccountFetchFailedException = describedCoded(
+  'AccountFetchFailedException',
+);
 /** Sending the push token failed (sendFCMToken, "Error Code 938dc:"). */
 export const SendTokenFailedException = coded('SendTokenFailedException');
 /** SettingsExceptions.dart. */
@@ -104,6 +157,9 @@ export class AuthExpiredException extends CodedException {
   }
   toString() {
     return `AuthExpiredException: ${this.cause}`;
+  }
+  dartToString() {
+    return this.toString();
   }
 }
 
@@ -134,7 +190,7 @@ export class OnHUBNetworkException extends Error {
 }
 
 /** Dart's FormatException (dart:core), as DateTime.parse throws it. */
-export const FormatException = coded('FormatException');
+export const FormatException = describedCoded('FormatException');
 /** json_parsing_exceptions.dart: what JsonParserErrorTracker turns a parse failure into. */
 export const JsonStructureProblemException = coded(
   'JsonStructureProblemException',
@@ -170,4 +226,39 @@ export class ArgumentError extends Error {
   toString() {
     return `Invalid argument(s): ${this.message}`;
   }
+}
+
+/**
+ * Whether Dart would see this error as an Exception, which an `on Exception` clause catches, rather
+ * than an Error (a fault in the code), which passes through it to whatever is above. JS throws a
+ * fault as a TypeError, RangeError or ReferenceError (Dart's NoSuchMethodError, TypeError and
+ * RangeError), and the port of ArgumentError is one too. Everything else is an Exception: the app's
+ * own exception classes, a plain Error standing for `throw Exception(...)`, JSON.parse's SyntaxError
+ * (jsonDecode's FormatException), a native module's rejection (PlatformException), and fetch's
+ * "Network request failed" TypeError (package:http's ClientException).
+ */
+export function isDartException(error: unknown): boolean {
+  if (error instanceof TypeError) {
+    return /^Network request/.test(error.message);
+  }
+  return !(
+    error instanceof RangeError ||
+    error instanceof ReferenceError ||
+    error instanceof ArgumentError
+  );
+}
+
+/**
+ * A caught error's StackTrace.toString(): the frames where it was thrown, one per line, without
+ * the error's own message line. Empty when the value carries no stack.
+ */
+export function stackTraceText(error: unknown): string {
+  const stack = error instanceof Error ? error.stack : undefined;
+  if (!stack) {
+    return '';
+  }
+  return stack
+    .split('\n')
+    .filter(line => /^\s+at /.test(line))
+    .join('\n');
 }

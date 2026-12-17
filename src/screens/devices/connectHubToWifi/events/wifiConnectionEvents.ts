@@ -5,11 +5,19 @@
 import { AppState } from 'react-native';
 
 import { probeHubRegistration } from '../../../../services/requests/deviceRequests';
-import { reportError, reportMessage } from '../../../../services/reportError';
+import {
+  reportBreadcrumb,
+  reportError,
+  reportMessage,
+  reportUncaughtAsyncError,
+  runtimeTypeName,
+} from '../../../../services/reportError';
 import type { Emitter } from '../../../../state/genericBloc';
 import {
   AbstractUdpCommand,
   CheckandSaveEncryptedSSIDandPassword,
+  CheckandSaveEncryptedSSIDandPasswordReply,
+  SaveSSIDandPasswordReply,
   ScanWifiNetworksReply,
 } from '../../../../udpCommands/commands';
 import { Observer, UDPConnection } from '../../../../udpCommands/udpConnection';
@@ -43,6 +51,10 @@ import {
 } from '../states';
 import { askHubForFirmwareVersion } from '../utilities';
 import { ErrorOccurredEvent } from './errorEvents';
+import { dartString } from '../../../../utilities/dartString';
+import { debugPrint, getLogger } from '../../../../utilities/logging';
+
+const log = getLogger('connect_hub/events.dart');
 
 type Emit = Emitter<HubConnectionState>;
 
@@ -95,7 +107,7 @@ export class ConnectHubToWifiEvent
       this.giveUp(timer, 'dbd39a14-b708');
       return;
     }
-    // PORT-GAP: debugPrint("Sending SSID #$checkNumber").
+    debugPrint(`Sending SSID #${this.checkNumber}`);
     this.checkNumber++;
     // A throw here (a password too long for the hub's field) goes to the error reporter and the
     // timer keeps running, as an uncaught error in a Dart timer does.
@@ -107,9 +119,9 @@ export class ConnectHubToWifiEvent
             password: this.networkPassword,
           }),
         )
-        .catch(reportError);
+        .catch(reportUncaughtAsyncError);
     } catch (error) {
-      reportError(error);
+      reportUncaughtAsyncError(error);
     }
   }
 
@@ -136,19 +148,33 @@ export class ConnectHubToWifiEvent
     this.advanced = true;
     this.timer.cancel();
     this.socket.removeListener(this);
-    this.handOff();
+    this.handOff(message);
   }
 
-  private async handOff(): Promise<void> {
+  private async handOff(message: AbstractUdpCommand): Promise<void> {
     // The acknowledgement's result is recorded, never branched on: it is a receipt (a hub given a
     // wrong password acknowledges with 1 too, measured 2026-09-01).
-    // PORT-GAP: Sentry.addBreadcrumb(category 'pairing', 'credential ack received', data
-    // {messageType, result: the reply's result}, level info).
+    let credentialAckResult: number | null = null;
+    if (
+      message instanceof SaveSSIDandPasswordReply ||
+      message instanceof CheckandSaveEncryptedSSIDandPasswordReply
+    ) {
+      credentialAckResult = message.result;
+    }
+    reportBreadcrumb({
+      category: 'pairing',
+      message: 'credential ack received',
+      data: {
+        messageType: runtimeTypeName(message),
+        result: credentialAckResult,
+      },
+      level: 'info',
+    });
 
     // The access-point probe counts from here, not from the poll's start.
     this.bloc.credentialAckAt = Date.now();
 
-    // PORT-GAP: log.i('Credentials acknowledged; handing off to server confirmation').
+    log.i('Credentials acknowledged; handing off to server confirmation');
 
     // Best effort: the hub already has the details, so a failing platform call says nothing about
     // whether pairing worked. The server confirmation is what answers that.
@@ -161,7 +187,11 @@ export class ConnectHubToWifiEvent
       await HubWifi.leaveHubNetwork();
       await futureDelayed(1000);
     } catch (error) {
-      // PORT-GAP: log.i('Teardown after credential ack failed; confirming anyway. $e').
+      log.i(
+        `Teardown after credential ack failed; confirming anyway. ${dartString(
+          error,
+        )}`,
+      );
       reportError(error);
     }
 

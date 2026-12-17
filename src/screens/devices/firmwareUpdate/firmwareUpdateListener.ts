@@ -9,7 +9,7 @@
 
 import type { Device } from '../../../models/device';
 import type { Firmware, FirmwareUpdate } from '../../../models/firmware';
-import { reportError } from '../../../services/reportError';
+import { reportMessage } from '../../../services/reportError';
 import { startFwUpdateAndGetFileSize } from '../../../services/requests/deviceRequests';
 import { getDeviceUpdateStatus } from '../../../services/requests/firmwareRequests';
 import { DartDateTime } from '../../../utilities/dartDateTime';
@@ -18,6 +18,8 @@ import {
   FirmwareUpdateStatusCodes,
 } from './firmwareUpdateStatusCode';
 import { UpdateProgressSnapshot } from './updateProgressSnapshot';
+import { dartString } from '../../../utilities/dartString';
+import { debugPrint } from '../../../utilities/logging';
 
 export type StartFwUpdateFn = (args: {
   deviceId: number;
@@ -122,7 +124,7 @@ export class UpdateListener {
     if (listeners === null || this.closed) {
       return;
     }
-    // PORT-GAP: debugPrint("send <snapshot> to frontend.").
+    debugPrint(`send ${dartString(snapshot)} to frontend.`);
     this.latestSnapshot = snapshot;
     queueMicrotask(() => listeners.onData(snapshot));
   }
@@ -204,8 +206,9 @@ export class UpdateListener {
         this.device.triggerFrontEndRebuild();
         break;
       default:
-        // Sentry.captureMessage in Flutter.
-        reportError(`FirmwareUpdate status unrecognized ${update.toString()}`);
+        reportMessage(
+          `FirmwareUpdate status unrecognized ${update.toString()}`,
+        );
         status = FirmwareUpdateStatusCodes.FailTimeout;
         break;
     }

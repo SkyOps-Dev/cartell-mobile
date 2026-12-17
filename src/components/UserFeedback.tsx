@@ -29,7 +29,11 @@ import {
 
 import type { User } from '../models/user';
 import { NoAccountInformationFoundException } from '../services/exceptions';
-import { captureFeedback, reportError } from '../services/reportError';
+import {
+  captureFeedback,
+  reportError,
+  reportUncaughtAsyncError,
+} from '../services/reportError';
 import { setUser } from '../services/requests/userRequests';
 import { SecureStorage } from '../services/secureStorage';
 import {
@@ -42,7 +46,7 @@ import {
 } from '../theme/colors';
 import { M3, merge, toRN } from '../theme/typography';
 import { useFutureSnapshot } from '../utilities/futureBuilder';
-import { useBigFont } from '../utilities/scaling';
+import { useBigFont, useScalingFactor } from '../utilities/scaling';
 import { ElevatedButton } from './buttons/ElevatedButton';
 import { RoundedButton } from './buttons/RoundedButton';
 import { FriendlyErrorView } from './FriendlyErrorView';
@@ -82,7 +86,7 @@ export async function requestUserFeedback(
         onCancel: () => {
           popPopup();
           after();
-          SecureStorage.setShowFeedback(false).catch(reportError);
+          SecureStorage.setShowFeedback(false).catch(reportUncaughtAsyncError);
           showToastPopup(
             "If you'd like to give feedback in the future, you can do so on the help screen.",
             MaterialColors.black,
@@ -108,7 +112,7 @@ export async function requestUserFeedback(
     }
   } catch (error) {
     // An async void in Flutter: an error here goes to Sentry as uncaught.
-    reportError(error);
+    reportUncaughtAsyncError(error);
   }
 }
 
@@ -273,7 +277,8 @@ export function UserFeedback({ location, heading, placeholder, after }: Props) {
 // 3's default (input_decorator.dart _InputDecoratorDefaultsM3, Flutter 3.41.9). Flutter builds it
 // inline in this panel only, so it lives here.
 // - Height: maxLines lines however much is typed (minLines defaults to maxLines,
-//   editable.dart _preferredHeight), of bodyLarge (16 × 1.5 = 24 per line, scaled with the font).
+//   editable.dart _preferredHeight), of bodyLarge (16 × 1.5 = 24 per line, with 16 scaled by
+//   textScaler.scale, as the text is).
 // - Padding: 12 + the outline's gap 4 at the sides; the outlined default 20 above and 12 below,
 //   with the text centred in the box (TextAlignVertical.center for outlines): 15 above.
 // - Border: outline #938F99 1, primary #D0BCFF 2 while focused, drawn over the box (it takes no
@@ -296,7 +301,7 @@ function FeedbackTextField({
   hintFontSize: number;
   onChangeText: (text: string) => void;
 }) {
-  const { fontScale } = useWindowDimensions();
+  const lineScale = useScalingFactor(M3.bodyLarge.fontSize);
   const [focused, setFocused] = useState(false);
   const [empty, setEmpty] = useState(true);
   const hintStyle = toRN(
@@ -326,7 +331,7 @@ function FeedbackTextField({
         style={[
           inputStyle,
           styles.input,
-          { height: maxLines * INPUT_LINE_HEIGHT * fontScale },
+          { height: maxLines * INPUT_LINE_HEIGHT * lineScale },
         ]}
       />
       {empty && (

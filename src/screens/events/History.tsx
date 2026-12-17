@@ -27,7 +27,10 @@ import { Divider } from '../../components/lists/Divider';
 import { CircularProgressIndicator } from '../../components/progress/CircularProgressIndicator';
 import type { Event, Results } from '../../models/event';
 import { allowAllOrientations } from '../../services/phoneRotationManager';
-import { reportError } from '../../services/reportError';
+import {
+  reportError,
+  reportUncaughtAsyncError,
+} from '../../services/reportError';
 import { fetchDevices } from '../../services/requests/deviceRequests';
 import { setEventData } from '../../services/requests/eventRequests';
 import { RefreshState } from '../../state/genericBloc';
@@ -87,12 +90,12 @@ export function History({
       setLoadMore(hasNext(page.next));
     } catch (error) {
       // Not caught in Flutter: the zone reports it.
-      reportError(error);
+      reportUncaughtAsyncError(error);
     }
   };
 
   const updateHistory = async () => {
-    fetchDevices().catch(reportError);
+    fetchDevices().catch(reportUncaughtAsyncError);
     setResults([]);
     setLoadMore(true);
     setIsLoading(true);

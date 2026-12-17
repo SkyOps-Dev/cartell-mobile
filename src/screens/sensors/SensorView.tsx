@@ -65,8 +65,9 @@ import { TimedPullToRefresh } from '../../components/TimedPullToRefresh';
 import type { Device } from '../../models/device';
 import { dartDoubleTryParse } from '../../models/jsonParser';
 import type { Sensor } from '../../models/sensor';
+import { isDartException } from '../../services/exceptions';
 import { launchCoordinates } from '../../services/mapsLauncher';
-import { reportError } from '../../services/reportError';
+import { reportUncaughtAsyncError } from '../../services/reportError';
 import { pairToSounder } from '../../services/requests/deviceRequests';
 import {
   deleteSensor,
@@ -146,7 +147,7 @@ export function SensorView({
       setCurrentSensor(fetched);
       setUpdatedAt(new Date());
     } catch (error) {
-      reportError(error);
+      reportUncaughtAsyncError(error);
     }
   };
 
@@ -180,7 +181,7 @@ export function SensorView({
       message: 'Are you sure you want to delete this Sensor?',
       okayButtonLabel: 'Delete',
       onOkay: () => {
-        removeSensor().catch(reportError);
+        removeSensor().catch(reportUncaughtAsyncError);
       },
     });
   };
@@ -201,7 +202,7 @@ export function SensorView({
       return;
     }
     launchCoordinates(latitude, longitude, currentSensor.name).catch(
-      reportError,
+      reportUncaughtAsyncError,
     );
   };
 
@@ -355,7 +356,11 @@ export function SensorView({
                           return ResultOf.success(
                             `Notifications turned ${offOrOnLabel}.`,
                           );
-                        } catch {
+                        } catch (error) {
+                          // `on Exception`: a Dart Error passes through.
+                          if (!isDartException(error)) {
+                            throw error;
+                          }
                           return ResultOf.failure({
                             message: `Notifications failed to turn ${offOrOnLabel}.`,
                           });
@@ -375,7 +380,9 @@ export function SensorView({
                       onPressed={() => {
                         // Not awaited, so Flutter's catch never sees a failure: the banner shows
                         // whatever the answer, and "Did not send pairing message" never does.
-                        pairToSounder(device.id).catch(reportError);
+                        pairToSounder(device.id).catch(
+                          reportUncaughtAsyncError,
+                        );
                         showSuccess('Sent pairing message successfully', {
                           isMounted: () => mounted.current,
                         });

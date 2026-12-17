@@ -13,6 +13,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 
 import type { AbstractModel } from '../../models/abstractModel';
+import { reportUncaughtAsyncError } from '../../services/reportError';
 import type { ResultOf } from '../../services/result';
 import { kCartellYellow } from '../../theme/colors';
 import {
@@ -71,7 +72,9 @@ export function AutoSwitch({ boolController, processTap }: Props) {
       activeThumbColor={kCartellYellow}
       value={value}
       onChanged={next => {
-        onTap(next);
+        // Not awaited, with no guard, as Flutter's Switch calls onTap: an error from processTap is
+        // left to the zone, which reports it as uncaught.
+        onTap(next).catch(reportUncaughtAsyncError);
       }}
     />
   );

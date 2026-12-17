@@ -18,10 +18,15 @@ import {
 import { DebugMenu } from '../../src/screens/misc/DebugMenu';
 import { WelcomeScreen } from '../../src/screens/welcome/WelcomeScreen';
 import { resetPackageInfoForTests } from '../../src/services/packageInfo';
-import { reportError } from '../../src/services/reportError';
+import { ReportedDartError } from '../../src/services/exceptions';
+import { reportUncaughtFlutterError } from '../../src/services/reportError';
 import { SecureStorage } from '../../src/services/secureStorage';
 
-jest.mock('../../src/services/reportError', () => ({ reportError: jest.fn() }));
+jest.mock('../../src/services/reportError', () => ({
+  reportError: jest.fn(),
+  reportUncaughtAsyncError: jest.fn(),
+  reportUncaughtFlutterError: jest.fn(),
+}));
 jest.mock('../../src/state/auth/AuthBlocContext', () => ({
   useAuthBloc: () => ({ add: jest.fn() }),
 }));
@@ -91,9 +96,12 @@ describe('DebugMenu — info view', () => {
   test('Verify Sentry Setup reports the test exception and shows nothing', async () => {
     await mount();
     await fireEvent.press(screen.getByText('Verify Sentry Setup'));
-    expect(reportError).toHaveBeenCalledWith(
-      new Error('This is a test exception'),
-    );
+    // Flutter throws Exception('This is a test exception'), which Sentry's FlutterError handler
+    // reports as Dart's _Exception.
+    const reported = (reportUncaughtFlutterError as jest.Mock).mock.calls[0][0];
+    expect(reported).toBeInstanceOf(ReportedDartError);
+    expect(reported.name).toBe('_Exception');
+    expect(reported.dartToString()).toBe('Exception: This is a test exception');
     expect(screen.getByText('Version: 1.12.5')).toBeTruthy();
   });
 
@@ -213,7 +221,7 @@ describe('WelcomeScreen — Open Debug Info', () => {
     };
     await mountWelcome();
     await fireEvent.press(screen.getByText('Open Debug Info'));
-    expect(reportError).toHaveBeenCalledWith(
+    expect(reportUncaughtFlutterError).toHaveBeenCalledWith(
       new TypeError('Null check operator used on a null value'),
     );
     expect(screen.queryByTestId('debug-menu')).toBeNull();

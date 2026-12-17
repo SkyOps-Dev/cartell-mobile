@@ -8,6 +8,9 @@
 import { skipWifiHandoff } from '../../../config/environment';
 import { WiFiForIoTPlugin } from '../../../services/wifiIot';
 import { hubSsidPrefix, hubWifiPassword } from './connectionConstants';
+import { getLogger } from '../../../utilities/logging';
+
+const log = getLogger('connect_hub/events.dart');
 
 export const HubWifi = {
   /**
@@ -16,6 +19,7 @@ export const HubWifi = {
    */
   async joinHubNetwork(macAddress: string): Promise<void> {
     if (skipWifiHandoff) {
+      log.i(`skipWifiHandoff: not joining the hub AP for ${macAddress}`);
       return;
     }
     await WiFiForIoTPlugin.connect(`${hubSsidPrefix}${macAddress}`, {
@@ -36,6 +40,7 @@ export const HubWifi = {
   /** Leaves the hub's network, so the phone rejoins its own. */
   async leaveHubNetwork(): Promise<void> {
     if (skipWifiHandoff) {
+      log.i('skipWifiHandoff: not leaving the hub AP');
       return;
     }
     await WiFiForIoTPlugin.disconnect();

@@ -80,5 +80,11 @@
       <meta-data
         android:name="firebase_messaging_notification_delegation_enabled"
         tools:node="remove" />
+      <!-- Sentry's "app not responding" reports: sentry_flutter 8.14.2 turns them off
+           (anrEnabled defaults false), and @sentry/react-native has no option for it. The Android
+           SDK reads this before the app's own options (src/services/sentry.ts). -->
+      <meta-data
+        android:name="io.sentry.anr.enable"
+        android:value="false" />
     </application>
 </manifest>

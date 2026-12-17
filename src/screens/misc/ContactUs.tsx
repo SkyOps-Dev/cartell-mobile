@@ -57,6 +57,7 @@ import {
 } from '../../theme/colors';
 import { ambientTextStyle, merge, toRN } from '../../theme/typography';
 import { useLayoutWidth } from '../../utilities/layoutWidth';
+import { debugPrint } from '../../utilities/logging';
 
 const CUSTOMER_SUPPORT_URL = 'https://www.cartell.com/hub-support';
 const FAQ_URL = 'https://www.cartell.com/hub-faq';
@@ -199,7 +200,7 @@ function openFeedbackPanel() {
       heading="How'd We Do?"
       placeholder="Let us know what you think of our app!"
       after={() => {
-        console.log('UserFeedbackSubmitted');
+        debugPrint('UserFeedbackSubmitted');
       }}
     />
   ));

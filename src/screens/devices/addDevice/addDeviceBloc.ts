@@ -25,8 +25,16 @@ import { showToastPopup } from '../../../components/popups/toasts';
 import { scanQrCode } from '../../../components/forms/QrScanner';
 import { FontAwesomeIcons } from '../../../components/icons/iconData';
 import type { Profile } from '../../../models/profile';
+import {
+  isDartException,
+  ReportedDartError,
+  stackTraceText,
+} from '../../../services/exceptions';
 import { hashMacAddress } from '../../../services/hashMacAddress';
-import { reportError } from '../../../services/reportError';
+import {
+  reportError,
+  reportUncaughtAsyncError,
+} from '../../../services/reportError';
 import {
   addDevice,
   setDevice,
@@ -170,7 +178,7 @@ export class AddDeviceBloc {
     if (!(event instanceof AddDeviceSubmitEvent)) {
       this.lastRanEvent = event;
     }
-    event.handle(this, this.current, this.emit).catch(reportError);
+    event.handle(this, this.current, this.emit).catch(reportUncaughtAsyncError);
   }
 
   private readonly emit: AddDeviceEmitter = state => {
@@ -223,11 +231,18 @@ export class AddDeviceInitEvent implements BaseAddDeviceEvent {
     try {
       bloc.profile = await setProfile();
     } catch (error) {
-      reportError(error);
+      // `on Exception catch (_, e)`: a Dart Error passes through (to the bloc, which reports it as
+      // uncaught), and `e` names the stack trace, so Sentry gets the trace, not the error (Q59).
+      if (!isDartException(error)) {
+        throw error;
+      }
+      reportError(new ReportedDartError('_StackTrace', stackTraceText(error)));
       if (!bloc.page.mounted) {
         return;
       }
-      // PORT-GAP: Navigator.of(bloc.context).pop() (it pops the page under the app's screens).
+      // Not copied: Flutter calls Navigator.of(bloc.context).pop() here, which pops the page under
+      // the app's screens and breaks the screen (quirk Q14). RN shows the error message only (the
+      // developer's decision, 2026-12-17).
       bloc.add(
         new AddDeviceErrorEvent(
           'An error occurred while adding a hub. If this continues to happen contact support.',

@@ -5,8 +5,8 @@
 // Built so far: the loading and Hubs states, GoToHubsScreenEvent and the error recovery; Account
 // Settings and its three edit forms (name, password, phone number); All Event History; Help, the
 // Alexa voice command guide and the hub light guide; GoBackNStatesEvent.
-// PORT-GAP: showMessage (forwarding to the AuthBloc's message stream), with the first screen that
-// uses it.
+// showMessage (forwarding to the AuthBloc's message stream) is not ported: nothing in Flutter
+// calls MainAppBloc.showMessage (dead code, D11).
 
 import { Event } from '../../models/event';
 import type { Profile } from '../../models/profile';
@@ -32,8 +32,8 @@ import {
 export abstract class MainAppState extends GenericState {
   readonly timestamp = stateTimestamp();
 
-  get props() {
-    return [...super.props, this.timestamp];
+  get props(): unknown[] {
+    return [super.props, this.timestamp];
   }
 }
 
@@ -59,8 +59,8 @@ export class IsOnAccountSettingsScreenState extends MainAppState {
     super();
   }
 
-  get props() {
-    return [...super.props, this.user, this.profile];
+  get props(): unknown[] {
+    return [super.props, this.user, this.profile];
   }
 }
 
@@ -92,8 +92,8 @@ export class IsOnEventHistoryScreenState extends MainAppState {
     super();
   }
 
-  get props() {
-    return [...super.props, this.event, this.refresh];
+  get props(): unknown[] {
+    return [super.props, this.event, this.refresh];
   }
 }
 

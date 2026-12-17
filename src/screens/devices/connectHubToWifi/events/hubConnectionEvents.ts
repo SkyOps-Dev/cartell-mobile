@@ -8,7 +8,12 @@
 import { nodeBaseUrlWs } from '../../../../config/environment';
 import { SocketException } from '../../../../services/exceptions';
 import { ImmediateTimer } from '../../../../services/immediateTimer';
-import { reportError } from '../../../../services/reportError';
+import {
+  reportBreadcrumb,
+  reportError,
+  reportUncaughtAsyncError,
+  runtimeTypeName,
+} from '../../../../services/reportError';
 import type { Emitter } from '../../../../state/genericBloc';
 import {
   AbstractUdpCommand,
@@ -49,6 +54,10 @@ import {
 } from '../states';
 import { ErrorOccurredEvent } from './errorEvents';
 import { NetworkDiscoveredEvent } from './wifiNetworkEvents';
+import { dartString } from '../../../../utilities/dartString';
+import { getLogger } from '../../../../utilities/logging';
+
+const log = getLogger('connect_hub/events.dart');
 
 export { ValidatingConnectionStep };
 
@@ -158,8 +167,17 @@ export class FinishedConnectingEvent
         stage: this.currentStep,
         approvalLabel: joinApprovalLabel(),
       });
-      // PORT-GAP: Sentry.addBreadcrumb(category 'pairing', 'verification timed out', data
-      // {stage, messagesSent, repliesReceived, socketExceptions}, level error).
+      reportBreadcrumb({
+        category: 'pairing',
+        message: 'verification timed out',
+        data: {
+          stage: this.currentStep,
+          messagesSent: this.numMessagesSent,
+          repliesReceived: this.numRepliesReceived,
+          socketExceptions: this.numSocketExceptions,
+        },
+        level: 'error',
+      });
       this.bloc.add(
         new ErrorOccurredEvent({
           errorCode: failure.code,
@@ -185,10 +203,13 @@ export class FinishedConnectingEvent
     sent.catch(error => this.sendFailed(error, timer));
   }
 
-  /** Flutter's `on SocketException` around the sends; anything else is reported. */
+  /**
+   * Flutter's `on SocketException` around the sends; anything else escapes the timer's callback,
+   * which Sentry reports as uncaught.
+   */
   private sendFailed(error: unknown, timer: ImmediateTimer): void {
     if (!(error instanceof SocketException)) {
-      reportError(error);
+      reportUncaughtAsyncError(error);
       return;
     }
     // A failure landing after the loop stopped (it settled, or this already gave up) is old news.
@@ -235,8 +256,15 @@ export class FinishedConnectingEvent
       shouldCheckWsUrl: this.shouldCheckWsUrl(),
       baseUrlWs: nodeBaseUrlWs(),
     });
-    // PORT-GAP: Sentry.addBreadcrumb(category 'pairing', 'verification message <outcome>', data
-    // {stage, messageType}, level error for an unknown message, info otherwise).
+    reportBreadcrumb({
+      category: 'pairing',
+      message: `verification message ${runtimeTypeName(outcome)}`,
+      data: {
+        stage: this.currentStep,
+        messageType: runtimeTypeName(message),
+      },
+      level: outcome instanceof UnknownVerificationMessage ? 'error' : 'info',
+    });
     if (outcome instanceof IgnoreVerificationMessage) {
       return;
     }
@@ -274,11 +302,19 @@ export class FinishedConnectingEvent
   private sendWebsocketUri(): void {
     try {
       this.hubSocket.send(SaveWebsocketUri.generate()).catch(error => {
-        // PORT-GAP: log.i('Could not write the websocket URI; pairing anyway. $e').
+        log.i(
+          `Could not write the websocket URI; pairing anyway. ${dartString(
+            error,
+          )}`,
+        );
         reportError(error);
       });
     } catch (error) {
-      // PORT-GAP: log.i('Could not write the websocket URI; pairing anyway. $e').
+      log.i(
+        `Could not write the websocket URI; pairing anyway. ${dartString(
+          error,
+        )}`,
+      );
       reportError(error);
     }
   }

@@ -26,7 +26,7 @@ import { SafeArea } from '../../../components/layout/SafeArea';
 import { ScaffoldScrollView } from '../../../components/layout/ScaffoldScrollView';
 import type { Device } from '../../../models/device';
 import type { Sensor } from '../../../models/sensor';
-import { reportError } from '../../../services/reportError';
+import { reportUncaughtAsyncError } from '../../../services/reportError';
 import { setDevice } from '../../../services/requests/deviceRequests';
 import {
   GoToIsRemovingCaseForAddSensor,
@@ -65,7 +65,7 @@ export function AddSensor({ device }: { device: Device }) {
           oldSensorList.push(sensor);
         }
       })
-      .catch(reportError);
+      .catch(reportUncaughtAsyncError);
   }, [device.id, oldSensorList]);
 
   const backToSensors = () => {

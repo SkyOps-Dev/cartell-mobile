@@ -142,6 +142,9 @@ beforeEach(() => {
     .spyOn(reporter, 'reportMessage')
     .mockImplementation(() => undefined);
   jest.spyOn(reporter, 'reportError').mockImplementation(() => undefined);
+  jest
+    .spyOn(reporter, 'reportUncaughtAsyncError')
+    .mockImplementation(() => undefined);
   installFakeServer({ 'GET /test/': { status: 200 } });
 });
 
@@ -753,7 +756,7 @@ describe('ConnectHubToWifiEvent', () => {
       ),
     );
     await tick(4100);
-    expect(reporter.reportError).toHaveBeenCalledTimes(1);
+    expect(reporter.reportUncaughtAsyncError).toHaveBeenCalledTimes(1);
     expect(udpMock.sent).toHaveLength(0);
     await tick(16_000);
     expect(bloc.state).toBeInstanceOf(ReestablishConnectionToServerState);

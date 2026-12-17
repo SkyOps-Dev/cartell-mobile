@@ -48,7 +48,8 @@ import { Divider } from '../../components/lists/Divider';
 import type { Device } from '../../models/device';
 import { showSuccess } from '../../components/popups/toasts';
 import { ScaffoldScrollView } from '../../components/layout/ScaffoldScrollView';
-import { reportError } from '../../services/reportError';
+import { isDartException } from '../../services/exceptions';
+import { reportUncaughtAsyncError } from '../../services/reportError';
 import {
   pairToIntegrator,
   setDeviceConnectionNotificationPolicy,
@@ -85,7 +86,13 @@ function savesOnNode(
 ): Promise<ResultOf<string>> {
   return save().then(
     () => ResultOf.success(succeeded),
-    () => ResultOf.failure({ message: failed }),
+    error => {
+      // `on Exception`: a Dart Error passes through.
+      if (!isDartException(error)) {
+        throw error;
+      }
+      return ResultOf.failure({ message: failed });
+    },
   );
 }
 
@@ -151,6 +158,10 @@ export function DeviceSettingsScreen({
                     try {
                       await setOnboardSensor(device.id, value);
                     } catch (error) {
+                      // `on Exception`: a Dart Error passes through.
+                      if (!isDartException(error)) {
+                        throw error;
+                      }
                       return ResultOf.failure({
                         message: `Error encountered of type: ${dartTypeName(
                           error,
@@ -180,7 +191,9 @@ export function DeviceSettingsScreen({
                           // Not awaited, so Flutter's try/catch never sees a failure: the toast
                           // always shows, "Did not send pairing message" never does, and a
                           // failure is the uncaught error Flutter's Sentry would catch.
-                          pairToIntegrator(device.id).catch(reportError);
+                          pairToIntegrator(device.id).catch(
+                            reportUncaughtAsyncError,
+                          );
                           showSuccess('Sent pairing message successfully');
                         }}
                       />

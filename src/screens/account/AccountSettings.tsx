@@ -55,7 +55,8 @@ import { ScaffoldScrollView } from '../../components/layout/ScaffoldScrollView';
 import type { Profile } from '../../models/profile';
 import type { User } from '../../models/user';
 import { BiometricService } from '../../services/biometricService';
-import { reportError } from '../../services/reportError';
+import { isDartException } from '../../services/exceptions';
+import { reportUncaughtAsyncError } from '../../services/reportError';
 import {
   alexaEnabledAccessKey,
   getSetting,
@@ -88,6 +89,10 @@ import { ambientTextStyle, merge, toRN } from '../../theme/typography';
 import { dartTypeName } from '../../utilities/dartTypeName';
 import { formatPhoneNumber } from '../../utilities/textFormatters';
 import { ValueNotifier } from '../../utilities/valueNotifier';
+import { dartString } from '../../utilities/dartString';
+import { getLogger } from '../../utilities/logging';
+
+const _log = getLogger('account_settings.dart');
 
 type Props = { user: User; profile: Profile };
 
@@ -115,10 +120,10 @@ export function AccountSettings({ user, profile }: Props) {
       try {
         available = await new BiometricService().isAvailable();
         enabled = (await SecureStorage.getBiometricsEnabled()) ?? false;
-      } catch {
+      } catch (e) {
         // When the state is unknown, show the control rather than hide the way out.
-        // PORT-GAP: _log.w("Could not read the biometric preference: $e").
         couldNotRead = true;
+        _log.w(`Could not read the biometric preference: ${dartString(e)}`);
       }
       if (!mounted.current) {
         return;
@@ -163,7 +168,7 @@ export function AccountSettings({ user, profile }: Props) {
           if (mounted.current) {
             showAlertDialogRemoveAccountSuccess();
           }
-        })().catch(reportError);
+        })().catch(reportUncaughtAsyncError);
       },
     });
   };
@@ -321,8 +326,12 @@ export function AccountSettings({ user, profile }: Props) {
                           // becomes a failure.
                           try {
                             await SecureStorage.setBiometricsEnabled(value);
-                          } catch {
-                            // PORT-GAP: _log.w("Could not write the biometric preference: $e").
+                          } catch (e) {
+                            _log.w(
+                              `Could not write the biometric preference: ${dartString(
+                                e,
+                              )}`,
+                            );
                             return ResultOf.failure({
                               message:
                                 'Could not save that setting. Please try again.',
@@ -349,6 +358,10 @@ export function AccountSettings({ user, profile }: Props) {
                           `Notifications turned ${onOff(value)}.`,
                         );
                       } catch (error) {
+                        // `on Exception`: a Dart Error passes through.
+                        if (!isDartException(error)) {
+                          throw error;
+                        }
                         return ResultOf.failure({
                           message: `Error encountered of type: ${dartTypeName(
                             error,
@@ -371,6 +384,10 @@ export function AccountSettings({ user, profile }: Props) {
                           `Email notifications turned ${onOff(value)}.`,
                         );
                       } catch (error) {
+                        // `on Exception`: a Dart Error passes through.
+                        if (!isDartException(error)) {
+                          throw error;
+                        }
                         return ResultOf.failure({
                           message: `Error encountered of type: ${dartTypeName(
                             error,

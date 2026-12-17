@@ -10,8 +10,12 @@ import {
   OnHUBNetworkException,
   UnableToGetWifiInfoException,
 } from '../exceptions';
-import { reportError } from '../reportError';
+import { reportBreadcrumb, reportError } from '../reportError';
 import { ModeWatcherHelper } from '../../utilities/modeWatcher';
+import { dartString } from '../../utilities/dartString';
+import { getLogger } from '../../utilities/logging';
+
+const log = getLogger('hub_network_name_check.dart');
 
 const HUB_NETWORK = /Cartell Hub ([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})/;
 
@@ -34,6 +38,7 @@ let isCheckNameDeactivated = false;
 async function getNetworkInfo(): Promise<string | null> {
   try {
     let wifiName = await NetworkInfo.getWifiName();
+    log.d(`WIFI NAME DETECTED ${dartString(wifiName)}`);
     if (
       wifiName !== null &&
       wifiName.startsWith('"') &&
@@ -57,6 +62,7 @@ export const NetworkNameCheck = {
 
   async checkName(): Promise<void> {
     const wifiName = await getNetworkInfo();
+    log.d(`WiFi Network Name: ${dartString(wifiName)}`);
     if (wifiName === null || !HUB_NETWORK.test(wifiName)) {
       return;
     }
@@ -67,9 +73,13 @@ export const NetworkNameCheck = {
         })
       ) {
         reportError(new OnHUBNetworkException());
+      } else {
+        reportBreadcrumb({
+          category: 'pairing',
+          message: 'phone still on hub network',
+          level: 'info',
+        });
       }
-      // PORT-GAP: otherwise (while pairing) a Sentry breadcrumb, category 'pairing', 'phone still
-      // on hub network', level info.
       throw new OnHUBNetworkException();
     }
   },

@@ -137,10 +137,13 @@ describe('iOS (written, not yet built: no Mac)', () => {
     expect(configure).toBeLessThan(delegate.indexOf('RCTReactNativeFactory('));
   });
 
-  test('pods are built as static frameworks, as the Firebase iOS SDK needs', () => {
+  // The senior's iOS set-up, built and run on an iPhone (PR #15, 2026-12-14): Firebase comes in
+  // through Swift Package Manager inside dynamic RNFB frameworks; forcing RNFB static would link
+  // Firebase into the app twice (duplicate symbols).
+  test('pods are built as dynamic frameworks, with RNFB not forced static', () => {
     const podfile = read('ios/Podfile');
-    expect(podfile).toContain('use_frameworks! :linkage => :static');
-    expect(podfile).toContain('$RNFirebaseAsStaticFramework = true');
+    expect(podfile).toContain('use_frameworks! :linkage => :dynamic');
+    expect(podfile).toContain('$RNFirebaseAsStaticFramework = false');
   });
 
   test('push entitlement and background modes are as Flutter’s', () => {

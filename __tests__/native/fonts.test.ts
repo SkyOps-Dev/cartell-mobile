@@ -19,7 +19,11 @@ test.each(fonts)('%s is bundled on Android and iOS', font => {
   expect(pbxproj).toContain(
     `/* ${font} in Resources */ = {isa = PBXBuildFile;`,
   );
-  expect(pbxproj).toContain(`path = "../assets/fonts/${font}";`);
+  // Xcode quotes a path only when it needs to (a "-" in the name), so accept both forms.
+  expect(
+    pbxproj.includes(`path = "../assets/fonts/${font}";`) ||
+      pbxproj.includes(`path = ../assets/fonts/${font};`),
+  ).toBe(true);
 });
 
 test('Source Sans Pro is there (the Hubs title and subtitle)', () => {

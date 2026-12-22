@@ -18,6 +18,7 @@ class CartellPackage : ReactPackage {
           NotificationsModule(reactContext),
           WifiIotModule(reactContext),
           NetworkInfoModule(reactContext),
+          FontScaleModule(reactContext),
       )
 
   override fun createViewManagers(

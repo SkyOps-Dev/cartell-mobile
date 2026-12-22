@@ -31,6 +31,7 @@ import { AttemptLogOutEvent } from '../state/auth/authBloc';
 import { useAuthBloc } from '../state/auth/AuthBlocContext';
 import {
   GoToAccountSettingsScreen,
+  GoToContactUsScreen,
   GoToEventHistoryScreen,
   GoToHubsScreenEvent,
 } from '../state/mainApp/mainAppBloc';
@@ -51,7 +52,7 @@ const entryTitleStyle = { fontSize: 14 };
 
 export function NavBar() {
   // initState: the first user in DataPersistor<User>.
-  // PORT-GAP: read from the shared cache (DataPersistor<User>), not the side menu's stand-in.
+  // Read from the side menu's stand-in, not a shared cache (P60).
   const [currentUser] = React.useState(() => {
     const user = firstPersistedUser();
     if (user === undefined) {
@@ -127,7 +128,7 @@ export function NavBar() {
         {divider}
         {entry(FontAwesomeIcons.headset, 'Help', () => {
           dismissDrawerIfOpen();
-          // PORT-GAP: context.read<MainAppBloc>().add(GoToContactUsScreen()).
+          mainAppBloc.add(new GoToContactUsScreen());
         })}
         {divider}
         {entry(FontAwesomeIcons.arrowRightFromBracket, 'Log Out', () => {

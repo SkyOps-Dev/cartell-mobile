@@ -31,8 +31,8 @@
 // buttons under the edge strip keep their taps until a horizontal drag is recognised. Touch slop is
 // what Flutter's drag recognisers use: Android's scaled touch slop (8 dp) through
 // DeviceGestureSettings, kTouchSlop (18) on iOS.
-// PORT-GAP: with "Remove animations" (MediaQuery disableAnimations), fling scales its velocity
-// by 200, so the drawer snaps open and shut.
+// Not copied: with "Remove animations" (MediaQuery disableAnimations), Flutter's fling scales its
+// velocity by 200, so the drawer snaps open and shut; here it still slides (accepted difference, the developer's decision 2026-12-17, PARITY_ISSUES P60).
 
 import React, {
   forwardRef,
@@ -359,14 +359,34 @@ export const DrawerController = forwardRef<DrawerControllerHandle, Props>(
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
       >
-        {children}
+        {/* BlockSemantics: while the drawer is built, screen readers skip the screen behind it
+            (Android here; on iOS accessibilityViewIsModal below does it). Always the same View,
+            so the screen is never remounted. */}
+        <View
+          style={styles.content}
+          importantForAccessibility={
+            !dismissed && Platform.OS === 'android'
+              ? 'no-hide-descendants'
+              : 'auto'
+          }
+        >
+          {children}
+        </View>
         {!dismissed && (
-          // PORT-GAP: BlockSemantics: on Android, hide the screen behind the open drawer
-          // from screen readers too (iOS has accessibilityViewIsModal).
           <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
+            {/* ExcludeSemantics(excluding: platformHasBackButton): on Android Back closes the
+                drawer, so the scrim is hidden from screen readers; on iOS it is "Dismiss", and
+                activating it closes the drawer (its onTap). */}
             <Animated.View
               style={[StyleSheet.absoluteFill, styles.scrim, scrimStyle]}
-              accessibilityLabel="Dismiss"
+              accessible={Platform.OS !== 'android'}
+              accessibilityLabel={
+                Platform.OS === 'android' ? undefined : 'Dismiss'
+              }
+              importantForAccessibility={
+                Platform.OS === 'android' ? 'no-hide-descendants' : 'auto'
+              }
+              onAccessibilityTap={() => close()}
               onStartShouldSetResponder={() => true}
               onResponderRelease={() => close()}
             />
@@ -385,6 +405,7 @@ export const DrawerController = forwardRef<DrawerControllerHandle, Props>(
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  content: { flex: 1 },
   scrim: { backgroundColor: '#000000' },
   // As wide as its child, like Align(widthFactor) around the drawer: a Drawer is 304.
   panel: {

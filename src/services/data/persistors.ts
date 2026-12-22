@@ -1,6 +1,7 @@
 // The cache singletons registerPersistors() makes at launch (frontend/lib/utilities/
 // start_services.dart): one DataPersistor per cached model, never cleared.
-// PORT-GAP: DataPersistor<User> and <Firmware> (User has a stand-in, userPersistor.ts).
+// DataPersistor<User> and <Firmware> are not ported: User has a stand-in (userPersistor.ts),
+// Firmware's is read by nothing (accepted difference, the developer's decision 2026-12-17, PARITY_ISSUES P60).
 
 import type { Device } from '../../models/device';
 import type { Results } from '../../models/event';

@@ -14,6 +14,9 @@ import {
 import { reportError } from '../reportError';
 import { AuthRequestManager } from './authRequests';
 import { NetworkHelper } from './networkHelper';
+import { getLogger } from '../../utilities/logging';
+
+const log = getLogger('request.dart');
 
 /** A `next` link with its scheme set to the app's (http: ↔ https:). */
 function withAppScheme(url: string): string {
@@ -24,13 +27,18 @@ function withAppScheme(url: string): string {
 
 /**
  * auth() (`authCode` on failure, which throws) → GET `firstUrl`, or the `next` link given → 200:
- * the page through the Event parser; else `failCode`, and it throws.
+ * the page through the Event parser; else `failCode`, and it throws. The three differ in their log
+ * lines only by `heading` (logged before the body) and `logsFailedStatus`.
  */
 async function eventPage(
   authCode: string,
   failCode: string,
   firstUrl: string,
   nextURL: string | null | undefined,
+  {
+    heading,
+    logsFailedStatus = false,
+  }: { heading?: string; logsFailedStatus?: boolean } = {},
 ): Promise<Event> {
   const status = await new AuthRequestManager().auth();
   if (status.failed) {
@@ -43,11 +51,15 @@ async function eventPage(
       : withAppScheme(nextURL);
   const response = await new NetworkHelper(url).getSecureData();
   if (response.statusCode === 200) {
-    // PORT-GAP: log.i(response.body) (setDeviceEvents first logs
-    // 'This is what you are looking for --------------').
+    if (heading !== undefined) {
+      log.i(heading);
+    }
+    log.i(response.body);
     return parseEvent(JSON.parse(response.body) as Json);
   }
-  // PORT-GAP: log.i(response.statusCode) (setSensorEventData only).
+  if (logsFailedStatus) {
+    log.i(response.statusCode);
+  }
   reportError(new UnableToUpdateExceptions(failCode));
   throw new UnableToUpdateExceptions('Failed to load data');
 }
@@ -77,6 +89,7 @@ export function setSensorEventData({
     'Error Message 0161e:',
     `${nodeBaseUrlHttp()}/sensors/${sensor.id}/activations/`,
     nextUrl,
+    { logsFailedStatus: true },
   );
 }
 
@@ -93,5 +106,6 @@ export function setDeviceEvents({
     'Error Message 50748:',
     `${nodeBaseUrlHttp()}/devices/${deviceID}/activations/`,
     nextURL,
+    { heading: 'This is what you are looking for --------------' },
   );
 }

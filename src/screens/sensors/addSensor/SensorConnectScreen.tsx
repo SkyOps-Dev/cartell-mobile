@@ -45,7 +45,7 @@ import { ScaffoldScrollView } from '../../../components/layout/ScaffoldScrollVie
 import type { Device } from '../../../models/device';
 import type { Sensor } from '../../../models/sensor';
 import { ImmediateTimer } from '../../../services/immediateTimer';
-import { reportError } from '../../../services/reportError';
+import { reportUncaughtAsyncError } from '../../../services/reportError';
 import { AuthRequestManager } from '../../../services/requests/authRequests';
 import {
   isDeviceConnectedRequest,
@@ -60,6 +60,9 @@ import { useReadDevicesBloc } from '../../../state/devices/DevicesBlocContext';
 import { kCartellBlue, MaterialColors } from '../../../theme/colors';
 import { ambientTextStyle, merge, toRN } from '../../../theme/typography';
 import type { AddSensorData } from './AddSensor';
+import { getLogger } from '../../../utilities/logging';
+
+const log = getLogger('02_sensor_connect_screen.dart');
 
 const HUB_NOT_CONNECTED =
   'Hub is not connected. Reconnect it, wait 15 seconds, and then try again.';
@@ -100,7 +103,7 @@ export function SensorConnectScreen({
 
     const setPairingMode = (isEnabled: boolean) => {
       // Not awaited: its failure is an uncaught error, which Flutter's Sentry catches.
-      setPairingModeRequest(isEnabled, device).catch(reportError);
+      setPairingModeRequest(isEnabled, device).catch(reportUncaughtAsyncError);
     };
 
     const stop = (wasSuccessful: boolean, errorText: string | null = null) => {
@@ -120,7 +123,7 @@ export function SensorConnectScreen({
         return;
       }
       if (!(await isDeviceConnectedRequest(device))) {
-        // PORT-GAP: log.i("Not connected.").
+        log.i('Not connected.');
         stop(false, HUB_NOT_CONNECTED);
         return;
       }
@@ -135,7 +138,7 @@ export function SensorConnectScreen({
       }
       const newSensors = await setSensors({ deviceID: device.id });
       if (newSensors.length > initCount) {
-        // PORT-GAP: log.i("$newCount >? $oldCount").
+        log.i(`${newSensors.length} >? ${initCount}`);
         // Adding a sensor starts at the sensor, so the new one is found by what was not there.
         let addedSensor: Sensor | undefined;
         for (const sensor of newSensors) {
@@ -153,8 +156,9 @@ export function SensorConnectScreen({
           sensorID: addedSensor.id,
           body: { name: data.intendedSensorName },
         });
+      } else {
+        log.i(`new: ${newSensors.length} old: ${initCount}`);
       }
-      // PORT-GAP: log.i('new: $newCount old: $initCount').
     };
 
     const startRun = async () => {
@@ -164,21 +168,21 @@ export function SensorConnectScreen({
         setShown('searching');
       });
       if (!(await isDeviceConnectedRequest(device))) {
-        // PORT-GAP: log.i("Not connected.").
+        log.i('Not connected.');
         stop(false, HUB_NOT_CONNECTED);
         return;
       }
-      // PORT-GAP: log.i("Is connected").
+      log.i('Is connected');
       setPairingMode(true);
       timer.current = new ImmediateTimer({
         durationMs: 1000,
         callback: () => {
-          checkForNewSensor().catch(reportError);
+          checkForNewSensor().catch(reportUncaughtAsyncError);
         },
       });
     };
 
-    startRun().catch(reportError);
+    startRun().catch(reportUncaughtAsyncError);
     return () => {
       // dispose: the timer stops; a check under way runs on until its next screen update.
       mounted.current = false;
@@ -217,7 +221,7 @@ export function SensorConnectScreen({
                         onPressed={() => {
                           timer.current?.cancel();
                           setPairingModeRequest(false, device).catch(
-                            reportError,
+                            reportUncaughtAsyncError,
                           );
                           toSensors();
                         }}

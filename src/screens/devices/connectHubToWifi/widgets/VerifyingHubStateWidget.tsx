@@ -21,6 +21,8 @@ import {
   popPopup,
   showPopupMessage,
 } from '../../../../components/popups/popups';
+import { ReportedDartError } from '../../../../services/exceptions';
+import { reportUncaughtFlutterError } from '../../../../services/reportError';
 import {
   kCartellBlack,
   kCartellBlue,
@@ -54,6 +56,32 @@ function confirmReset(bloc: HubConnectionBloc) {
   });
 }
 
+/**
+ * The error popAndPushNamed('contact_us') throws, which Sentry's FlutterError handler reports.
+ * Debug builds: widgets/app.dart _onUnknownRoute's assert (Flutter 3.41.9). Release builds skip
+ * the assert and fail on widget.onUnknownRoute!.
+ */
+function unknownRouteError(): ReportedDartError {
+  return __DEV__
+    ? new ReportedDartError('FlutterError', UNKNOWN_ROUTE_MESSAGE)
+    : new ReportedDartError(
+        '_TypeError',
+        'Null check operator used on a null value',
+      );
+}
+
+// Kept as one string with escapes: "generate " ends in a space, as in Flutter's.
+const UNKNOWN_ROUTE_MESSAGE =
+  'Could not find a generator for route RouteSettings("contact_us", null) in the _WidgetsAppState.\n' +
+  'Make sure your root app widget has provided a way to generate \n' +
+  'this route.\n' +
+  'Generators for routes are searched for in the following order:\n' +
+  ' 1. For the "/" route, the "home" property, if non-null, is used.\n' +
+  ' 2. Otherwise, the "routes" table is used, if it has an entry for the route.\n' +
+  ' 3. Otherwise, onGenerateRoute is called. It should return a non-null value for any valid route not handled by "home" and "routes".\n' +
+  ' 4. Finally if all else fails onUnknownRoute is called.\n' +
+  'Unfortunately, onUnknownRoute was not set.';
+
 function showHelpDialog() {
   showPopupMessage({
     title: 'Finding the Light on Your Hub',
@@ -66,9 +94,11 @@ function showHelpDialog() {
     okayButtonLabel: 'Look again',
     cancelButtonLabel: 'Contact support',
     onCancel: () => {
+      // Flutter's Navigator.popAndPushNamed(context, ContactUs.id) closes the dialog and then
+      // throws: the app has no named routes, so Help never opens and the error goes to Sentry
+      // (quirk Q1). Only the closing is copied.
       popPopup();
-      // PORT-GAP: Navigator.popAndPushNamed(context, ContactUs.id): after closing the popup,
-      // Flutter opens the Contact Us page (screens/misc/contact_us.dart).
+      reportUncaughtFlutterError(unknownRouteError());
     },
   });
 }

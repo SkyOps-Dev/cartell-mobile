@@ -13,15 +13,18 @@
 // formatted text, and only when it differs from the text before the edit.
 // The validator state belongs to this field: a field mounted afresh starts unedited, with no
 // message (Add Hub's name field is a new one each time the MAC field appears or goes).
-// PORT-GAP: the cursor after an edit in the middle of formatted text. Flutter puts it where the
-// formatter says; here it is wherever the platform leaves it once the text is replaced (Android
-// keeps it after the edit, which matches when typing at the end).
+// After each edit of a field with formatters, the cursor goes where they put it, as Flutter's
+// TextField does with the formatted TextEditingValue: TextInput's `selection` is given for that
+// one render, which sends the text and the cursor to the platform together, then dropped, so the
+// user's own cursor moves are never overridden. With no formatters the platform keeps its own
+// cursor, as in Flutter.
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 
 import {
   applyFormatters,
   editFromTexts,
+  type TextEditingValue,
   type TextInputFormatter,
 } from '../../services/textInputFormatters';
 import {
@@ -59,6 +62,15 @@ export function TextFieldWithPostChangeValidators({
   const [hasBeenEdited, setHasBeenEdited] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const formatters = useMemo(() => inputFormatters ?? [], [inputFormatters]);
+  // The formatted cursor, given to the TextInput for the render after an edit only.
+  const [editSelection, setEditSelection] = useState<
+    TextEditingValue['selection'] | undefined
+  >(undefined);
+  useEffect(() => {
+    if (editSelection !== undefined) {
+      setEditSelection(undefined);
+    }
+  }, [editSelection]);
 
   const handleChanged = (value: string) => {
     if (hasBeenEdited && validatorsToRunAfterFirstEdit !== undefined) {
@@ -83,10 +95,15 @@ export function TextFieldWithPostChangeValidators({
       hintText="Enter a value"
       errorText={errorText ?? validationError ?? firstDecorationErrorText}
       value={text}
+      selection={editSelection}
       onChangeText={next => {
         const before = controller.value;
         const { oldValue, newValue } = editFromTexts(before, next);
-        const formatted = applyFormatters(formatters, oldValue, newValue).text;
+        const value = applyFormatters(formatters, oldValue, newValue);
+        const formatted = value.text;
+        if (formatters.length > 0) {
+          setEditSelection(value.selection);
+        }
         controller.value = formatted;
         if (formatted !== before) {
           handleChanged(formatted);

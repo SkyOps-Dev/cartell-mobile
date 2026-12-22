@@ -6,7 +6,7 @@
 import { getMessaging, getToken } from '@react-native-firebase/messaging';
 
 import { SecureStorage } from '../secureStorage';
-import { SendTokenFailedException } from '../exceptions';
+import { isDartException, SendTokenFailedException } from '../exceptions';
 import { NotificationApi } from '../notifications';
 import type { HttpResponse } from '../requests/networkHelper';
 import { AuthRequestManager } from '../requests/authRequests';
@@ -16,9 +16,12 @@ import {
   setUser,
   validateMessagingData,
 } from '../requests/userRequests';
-import { reportError } from '../reportError';
+import { reportError, reportUncaughtAsyncError } from '../reportError';
 import { Result } from '../result';
 import { getDeviceName, getPlatform } from '../../utilities/deviceInfo';
+import { getLogger } from '../../utilities/logging';
+
+const log = getLogger('check_creds.dart');
 
 /**
  * Sends the stored push token with the phone's name and platform. No stored token: nothing is
@@ -29,16 +32,16 @@ export async function sendFCMToken(): Promise<void> {
     const token = await SecureStorage.getFCMToken();
     if (token == null) {
       // No push token registered on this device. Nothing to send.
-      // PORT-GAP: log.i("No FCM token stored; skipping send.").
+      log.i('No FCM token stored; skipping send.');
       return;
     }
-    await postMessagingData({
+    const res = await postMessagingData({
       token,
       type: 'token',
       deviceName: await getDeviceName(),
       platform: await getPlatform(),
     });
-    // PORT-GAP: log.i("NOTIFICATION STATUS : ${res.body}").
+    log.i(`NOTIFICATION STATUS : ${res.body}`);
   } catch {
     reportError(new SendTokenFailedException('Error Code 938dc:'));
   }
@@ -65,11 +68,11 @@ export async function validateToken(): Promise<boolean> {
     if (token == null) {
       // No push token registered on this device. Not an error, and not something to report:
       // there is simply nothing to validate.
-      // PORT-GAP: log.i("No FCM token stored; skipping validation.").
+      log.i('No FCM token stored; skipping validation.');
       return false;
     }
     const res = await validateMessagingData({ token });
-    // PORT-GAP: log.i("NOTIFICATION STATUS : ${res.body}").
+    log.i(`NOTIFICATION STATUS : ${res.body}`);
     const response = JSON.parse(res.body);
     // Dart's `return response['valid'];` from a Future<bool>: anything but a bool is a TypeError.
     if (typeof response?.valid !== 'boolean') {
@@ -110,7 +113,7 @@ export async function autoLoginMethodOnTheLoadScreen(): Promise<Result> {
   }
   // Not awaited, as in Flutter, so validateFCMToken's own init() runs alongside it (quirk Q53).
   // A failure of this one goes to the error reporter, as Flutter's zone sends it to Sentry.
-  NotificationApi.init().catch(reportError);
+  NotificationApi.init().catch(reportUncaughtAsyncError);
   await validateFCMToken();
   await queryAllHubsHealth();
   await setUser();
@@ -142,6 +145,10 @@ export async function validateFCMToken(): Promise<Result> {
     await sendFCMToken();
     return Result.success();
   } catch (e) {
+    // `on Exception`: a Dart Error passes through.
+    if (!isDartException(e)) {
+      throw e;
+    }
     return Result.failure({ message: String(e) });
   }
 }
@@ -175,6 +182,10 @@ export async function getFCMToken(): Promise<Result> {
       return Result.success();
     }
   } catch (e) {
+    // `on Exception`: a Dart Error passes through.
+    if (!isDartException(e)) {
+      throw e;
+    }
     return Result.failure({ message: String(e) });
   }
 }

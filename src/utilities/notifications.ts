@@ -8,7 +8,7 @@
 //   handler to be set at start-up, outside any screen.
 // - Firebase's token refresh: stored if it differs, and sent if the user is signed in.
 // No getInitialMessage or onMessageOpenedApp: tapping an alert just opens the app, as in Flutter.
-// Flutter's log lines are left out until logging is ported (reportError.ts).
+// The log lines are main.dart's logger's, which this file uses in Flutter.
 
 import {
   getMessaging,
@@ -20,8 +20,12 @@ import type { RemoteMessage } from '@react-native-firebase/messaging';
 
 import { sendFCMToken } from '../services/authManager/checkCreds';
 import { NotificationApi } from '../services/notifications';
-import { reportError } from '../services/reportError';
+import { reportUncaughtAsyncError } from '../services/reportError';
 import { SecureStorage } from '../services/secureStorage';
+import { dartString } from './dartString';
+import { getLogger } from './logging';
+
+const log = getLogger('main');
 
 export function initFirebase(): void {
   const messaging = getMessaging();
@@ -31,17 +35,30 @@ export function initFirebase(): void {
       NotificationApi.showNotification({
         title: message.notification.title,
         body: message.notification.body,
-      }).catch(reportError);
-      // PORT-GAP: log.i the alert's title, body and data ("Message also contained a
-      // notification: …").
+      }).catch(reportUncaughtAsyncError);
+      log.i(
+        `Message also contained a notification: ${
+          message.notification.title ?? ''
+        }`,
+      );
+      log.i(
+        `Message also contained a notification: ${
+          message.notification.body ?? ''
+        }`,
+      );
+      log.i(
+        `Message also contained a notification: ${dartString(
+          message.data ?? {},
+        )}`,
+      );
     } else {
-      // PORT-GAP: log.w("No notification in message?").
+      log.w('No notification in message?');
     }
   });
 
   // Listen for Firebase token refreshes and update the backend.
   onTokenRefresh(messaging, (newToken: string) => {
-    tokenRefreshed(newToken).catch(reportError);
+    tokenRefreshed(newToken).catch(reportUncaughtAsyncError);
   });
 }
 
@@ -58,8 +75,7 @@ async function tokenRefreshed(newToken: string): Promise<void> {
   }
 }
 
-export async function backgroundHandler(
-  _message: RemoteMessage,
-): Promise<void> {
-  // PORT-GAP: log.i("Handling a background message: ${message.messageId}"), log.d(message.data).
+export async function backgroundHandler(message: RemoteMessage): Promise<void> {
+  log.i(`Handling a background message: ${dartString(message.messageId)}`);
+  log.d(message.data ?? {});
 }

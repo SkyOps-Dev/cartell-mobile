@@ -14,15 +14,14 @@ import {
   GoToDevicesHomeScreen,
 } from '../../src/state/devices/devicesBloc';
 import {
-  GoToEventHistoryScreen,
+  GoToContactUsScreen,
   GoToHubsScreenEvent,
   IsLoadingMainAppState,
-  IsOnEventHistoryScreenState,
+  IsOnContactUsScreenState,
   IsOnHubsScreenState,
   MainAppBloc,
   MainAppState,
 } from '../../src/state/mainApp/mainAppBloc';
-import { RefreshState } from '../../src/state/genericBloc';
 import { flush, installFakeServer } from '../helpers/fakeServer';
 
 /** Records what it is sent instead of handling it, so nothing here fetches. */
@@ -89,30 +88,16 @@ test('from inside the hubs flow, sends the live DevicesBloc home', async () => {
   devices.close();
 });
 
-// Flutter leaves the hubs area with GoToContactUsScreen, which RN has not built; Event History is
-// the same kind of step (another MainApp screen, the side menu still reachable).
 test('from another screen, still switches to the hubs screen', async () => {
-  installFakeServer({
-    'GET /maintenance-mode/': { status: 200 },
-    'POST /auth/jwt/verify': { status: 200 },
-    'GET /activations/': {
-      status: 200,
-      body: { count: 0, next: null, previous: null, results: [] },
-    },
-  });
   // Still open, as it is while the outgoing DevicesBloc's screen fades out. Without the state
   // check this bloc would be sent home instead.
   const devices = new RecordingDevicesBloc(mainAppBloc, []);
   mainAppBloc.bloc = devices;
   await flush();
   devices.sent = [];
-  mainAppBloc.add(new GoToEventHistoryScreen());
-  for (let i = 0; i < 20; i++) {
-    await flush();
-  }
-  const history = mainAppBloc.state as IsOnEventHistoryScreenState;
-  expect(history).toBeInstanceOf(IsOnEventHistoryScreenState);
-  expect(history.refresh).toBe(RefreshState.ready);
+  mainAppBloc.add(new GoToContactUsScreen());
+  await flush();
+  expect(mainAppBloc.state).toBeInstanceOf(IsOnContactUsScreenState);
   const emitted: MainAppState[] = [];
   mainAppBloc.subscribe(() => emitted.push(mainAppBloc.state));
 

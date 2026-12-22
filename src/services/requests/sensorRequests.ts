@@ -12,6 +12,9 @@ import {
 import { reportError } from '../reportError';
 import { AuthRequestManager } from './authRequests';
 import { NetworkHelper } from './networkHelper';
+import { getLogger } from '../../utilities/logging';
+
+const log = getLogger('request.dart');
 
 /**
  * setSensors: auth() (11ebc on failure, which throws) → GET /devices/{id}/sensors, without the
@@ -62,8 +65,11 @@ export async function setSensor({
     `${nodeBaseUrlHttp()}/sensors/${sensorID}/`,
   ).getSecureData();
   if (response.statusCode < 300) {
-    // PORT-GAP: log.i(response.body); log.i('here you are'); log.i(myData).
-    return parseSensor(JSON.parse(response.body) as Json);
+    log.i(response.body);
+    log.i('here you are');
+    const myData = parseSensor(JSON.parse(response.body) as Json);
+    log.i(myData);
+    return myData;
   }
   reportError(new UnableToUpdateSensorEventsException('Error Code 40b27:'));
   throw new UnableToUpdateSensorEventsException('Failed to load data');
@@ -87,10 +93,11 @@ export async function deleteSensor({
     `${nodeBaseUrlHttp()}/sensors/${sensorID}/`,
   ).secureDelete();
   if (response.statusCode < 300) {
-    // PORT-GAP: log.i(response.statusCode); log.i('Sensor Deleted').
+    log.i(response.statusCode);
+    log.i('Sensor Deleted');
     return;
   }
-  // PORT-GAP: log.i(response.statusCode).
+  log.i(response.statusCode);
   reportError(new UnableToUpdateSensorEventsException('Error Code 10a37:'));
   throw new UnableToUpdateSensorEventsException('Failed to load data');
 }
@@ -121,10 +128,12 @@ export async function updateSensorData({
     `${nodeBaseUrlHttp()}/sensors/${sensorID}/`,
   ).patchSecureData({ body });
   if (response.statusCode < 300) {
-    // PORT-GAP: log.i(body); log.i('successfully updated').
+    log.i(body);
+    log.i('successfully updated');
     return;
   }
-  // PORT-GAP: log.i(response.statusCode); log.i(response.body).
+  log.i(response.statusCode);
+  log.i(response.body);
   reportError(new UnableToUpdateSensorEventsException('Error Code 10a37:'));
   throw new UnableToUpdateSensorEventsException('Failed to patch sensor data');
 }
@@ -152,10 +161,11 @@ export async function setSensorNotificationPolicy(
     body: { should_send_notification: String(shouldEnable) },
   });
   if (response.statusCode === 200) {
-    // PORT-GAP: log.i(response.body); log.i('successfully updated').
+    log.i(response.body);
+    log.i('successfully updated');
     return;
   }
-  // PORT-GAP: log.i(response.statusCode).
+  log.i(response.statusCode);
   reportError(new UnableToUpdateSensorEventsException('Error Code 10a37:'));
   throw new UnableToUpdateSensorEventsException(
     'Failed to set notification policy',

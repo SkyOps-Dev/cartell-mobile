@@ -12,6 +12,7 @@ import { nodeBaseUrlHttp } from '../../config/environment';
 import { Mode, ModeWatcherHelper } from '../../utilities/modeWatcher';
 import {
   AuthExpiredException,
+  isDartException,
   OnHUBNetworkException,
   TimeoutException,
   TimeOutException,
@@ -20,6 +21,9 @@ import { reportError } from '../reportError';
 import { Result, ResultStatus } from '../result';
 import { SecureStorage } from '../secureStorage';
 import { NetworkNameCheck } from './hubNetworkNameCheck';
+import { getLogger } from '../../utilities/logging';
+
+const log = getLogger('NetworkHelper');
 
 const TIMEOUT_MS = 15000;
 
@@ -172,10 +176,14 @@ export class NetworkHelper {
     };
 
     try {
-      if (!shouldAuthenticate) {
-        return await sendOnce();
+      const response = shouldAuthenticate
+        ? await this.requester.execute(sendOnce)
+        : await sendOnce();
+      if (method === 'PATCH') {
+        // patchSecureData's log.i(response): Dart prints package:http's Response as Object does.
+        log.i("Instance of 'Response'");
       }
-      return await this.requester.execute(sendOnce);
+      return response;
     } catch (error) {
       if (error instanceof TimedOut) {
         reportError(new TimeoutException(TIMEOUT_CODES[method]));
@@ -212,7 +220,11 @@ export class NetworkHelper {
         {},
       );
       return response.statusCode === 200 ? Mode.NORMAL : Mode.MAINTENANCE_MODE;
-    } catch {
+    } catch (error) {
+      // `on Exception`: a Dart Error passes through.
+      if (!isDartException(error)) {
+        throw error;
+      }
       return Mode.UNREACHABLE;
     }
   }

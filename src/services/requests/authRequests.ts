@@ -23,6 +23,10 @@ import {
   NetworkHelper,
   setDefaultAuthRefresh,
 } from './networkHelper';
+import { dartString } from '../../utilities/dartString';
+import { debugPrint, getLogger } from '../../utilities/logging';
+
+const log = getLogger('request.dart');
 
 /** The side effects the session check performs, behind an interface so it can be tested. */
 export interface AuthGateway {
@@ -78,7 +82,9 @@ export class AuthRequestManager {
     // Dart's Duration.inSeconds truncates, so 59.9 s is still cached and 60.0 s is not.
     const last = AuthRequestManager.lastAuthed;
     if (last !== null && !shouldForceAuth) {
-      if (Math.floor((Date.now() - last) / 1000) < 60) {
+      const seconds = Math.floor((Date.now() - last) / 1000);
+      if (seconds < 60) {
+        debugPrint(`Already checked ${seconds} seconds ago`);
         return Result.success();
       }
     }
@@ -102,17 +108,25 @@ export class AuthRequestManager {
     shouldForceAuth: boolean;
   }): Promise<Result> {
     try {
+      const startedAt = Date.now();
+      const elapsed = () => Date.now() - startedAt;
+
       const accessToken = await this.gateway.readAccessToken();
       if (accessToken !== null) {
         const verify = await this.gateway.verify(accessToken);
         if (verify.statusCode === 200) {
+          log.i(`Verified token after ${elapsed()} milliseconds`);
           AuthRequestManager.lastAuthed = Date.now();
           return Result.success();
         }
+        log.i(`Failed to verify token after ${elapsed()} milliseconds`);
+      } else {
+        log.i('No access token stored; skipping verify.');
       }
       const refreshToken = await this.gateway.readRefreshToken();
       if (refreshToken === null) {
         // Never signed in, or signed out: a normal state, so nothing is reported.
+        log.i('No refresh token stored; device is not signed in.');
         return Result.notSignedIn();
       }
       const refresh = await this.gateway.refresh(refreshToken);
@@ -124,13 +138,16 @@ export class AuthRequestManager {
           refresh: json.refresh,
         });
         AuthRequestManager.lastAuthed = Date.now();
+        log.i(`Refreshed tokens after ${elapsed()} milliseconds`);
         return Result.success();
       }
+      log.i(`Failed to authenticate after ${elapsed()} milliseconds`);
       reportError(new InvalidTokensException('Error Code 66c58:'));
       return Result.failure({
         message: 'Neither access nor request token were valid.',
       });
     } catch (error) {
+      debugPrint(dartString(error));
       return Result.failure({
         message: 'Failed to Authenticate',
         messages: [String(error)],
@@ -181,6 +198,9 @@ export class AuthRequestManager {
     password: string;
   }): Promise<HttpResponse | null> {
     try {
+      // Flutter's line names the Django server; this names the one the call goes to, as the
+      // start-up line does.
+      log.i(`login: ${nodeBaseUrlHttp()}`);
       return await new NetworkHelper(
         // On the Node backend since 2026-10-21.
         `${nodeBaseUrlHttp()}/auth/jwt/create`,

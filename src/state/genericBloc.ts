@@ -5,21 +5,29 @@
 // - emit() skips a state equal to the current one (Equatable: same class and equal props),
 //   except the very first emit. Late emits after the handler finished are dropped.
 // - A handler error goes to onErrorDuringEventHandle (logged by default).
+// - The log lines are generic_bloc.dart's: each event handled and how long it took (debug builds
+//   only), each next state, each pop and each handler error. A state prints as Equatable's
+//   toString does: "<class>(<props>)" in debug builds, the class name in release builds.
 // - Back-stack: non-poppable states stay off it; a state of the same class replaces the top.
 //   popState(n) pops n + 1 and returns the last popped (or the fallback when only one is left).
 
 import { AuthExpiredException } from '../services/exceptions';
+import { DartDateTime } from '../utilities/dartDateTime';
+import { dartString } from '../utilities/dartString';
+import { getLogger } from '../utilities/logging';
+
+const log = getLogger('generic_bloc.dart');
 
 let lastTimestamp = 0;
 
 /**
  * A state's `timestamp = DateTime.now()` prop, whose job is to make every emitted state distinct.
- * DateTime.now() is microseconds in Dart; this counts upward instead, so two states made in the
- * same millisecond still differ.
+ * Its microseconds count upward, so two states made in the same microsecond still differ; it
+ * prints as Dart's DateTime does.
  */
-export function stateTimestamp(): number {
-  lastTimestamp = Math.max(lastTimestamp + 1, Date.now());
-  return lastTimestamp;
+export function stateTimestamp(): DartDateTime {
+  lastTimestamp = Math.max(lastTimestamp + 1, Date.now() * 1000);
+  return new DartDateTime(lastTimestamp, false);
 }
 
 /**
@@ -30,9 +38,10 @@ export function stateTimestamp(): number {
  * re-fetched model is the same object.
  */
 export enum RefreshState {
-  checking = 'checking',
-  ready = 'ready',
-  failed = 'failed',
+  // The values are the text Dart prints for its enum, as a state's props show it in the log.
+  checking = 'RefreshState.checking',
+  ready = 'RefreshState.ready',
+  failed = 'RefreshState.failed',
 }
 
 export abstract class GenericState {
@@ -43,6 +52,12 @@ export abstract class GenericState {
   /** Equatable props. Subclasses append their fields. */
   get props(): unknown[] {
     return [this.isPoppable];
+  }
+
+  /** Equatable's toString: stringify is on in debug builds only. */
+  toString(): string {
+    const name = this.constructor.name;
+    return __DEV__ ? `${name}(${this.props.map(dartString).join(', ')})` : name;
   }
 }
 
@@ -109,7 +124,11 @@ export async function emitThenRefresh<S extends GenericState>(
     if (error instanceof AuthExpiredException) {
       throw error;
     }
-    // PORT-GAP: _log.w("Revalidation failed, leaving last-known data on screen: $e").
+    log.w(
+      `Revalidation failed, leaving last-known data on screen: ${dartString(
+        error,
+      )}`,
+    );
     if (emit.isDone || supersededByAnotherScreen()) {
       return;
     }
@@ -123,6 +142,12 @@ export class GenericBloc<S extends GenericState> {
   private closed = false;
   private stack: S[] = [];
   private listeners = new Set<() => void>();
+
+  /**
+   * Whether this bloc writes generic_bloc.dart's log lines. The pairing wizard's bloc is a plain
+   * flutter_bloc Bloc in Flutter, with none of them.
+   */
+  protected readonly logsAsGenericBloc: boolean = true;
 
   constructor(startingState: S, readonly fallbackState: S) {
     this.current = startingState;
@@ -158,17 +183,30 @@ export class GenericBloc<S extends GenericState> {
       this.emitState(state);
     }) as Emitter<S>;
     Object.defineProperty(emit, 'isDone', { get: () => done || this.closed });
+    // Every navigation is an event, so this is where per-navigation time is measured, in debug
+    // builds only.
+    const startedAt = __DEV__ && this.logsAsGenericBloc ? Date.now() : null;
+    if (startedAt !== null) {
+      log.i(`Handling event: ${dartString(event)}`);
+    }
     event
       .handleEvent(this, emit)
       .catch(error => this.onErrorDuringEventHandle(error))
       .finally(() => {
         done = true;
+        if (startedAt !== null) {
+          log.i(
+            `Handled ${event.constructor.name} in ${Date.now() - startedAt}ms`,
+          );
+        }
       });
   }
 
   protected onErrorDuringEventHandle(error: unknown): void {
-    // Logged only, as Flutter does; console.error would raise React Native's debug error box.
-    console.log(`Error in generic bloc ${String(error)}`);
+    // Logged only, as Flutter does.
+    if (this.logsAsGenericBloc) {
+      log.e(`Error in generic bloc ${dartString(error)}`);
+    }
   }
 
   private emitState(next: S) {
@@ -182,6 +220,9 @@ export class GenericBloc<S extends GenericState> {
   }
 
   private onTransition(next: S) {
+    if (this.logsAsGenericBloc) {
+      log.i(`Next State: ${dartString(next)}`);
+    }
     if (!next.isPoppable) {
       return;
     }
@@ -193,6 +234,17 @@ export class GenericBloc<S extends GenericState> {
   }
 
   popState(numberOfPops = 1): S {
+    if (this.logsAsGenericBloc) {
+      // ObjectStack.toString: each state followed by a space.
+      const stackText = this.stack
+        .map(state => `${dartString(state)} `)
+        .join('');
+      log.i(
+        `Is Empty: ${this.stack.length === 0}\nStack Size: ${
+          this.stack.length
+        }\n${stackText}`,
+      );
+    }
     if (this.stack.length === 1) {
       return this.fallbackState;
     }

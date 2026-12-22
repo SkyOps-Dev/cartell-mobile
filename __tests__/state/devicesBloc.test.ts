@@ -219,7 +219,7 @@ describe('GoToSpecificDeviceEvent (emitThenRefresh)', () => {
   const shown = (states: DevicesState[]) =>
     states.map(s =>
       s instanceof IsShowingADeviceState
-        ? `hub ${s.refresh}`
+        ? `hub ${s.refresh.replace('RefreshState.', '')}`
         : s.constructor.name,
     );
 

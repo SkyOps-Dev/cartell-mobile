@@ -9,7 +9,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { reportError } from '../services/reportError';
+import { reportUncaughtFlutterError } from '../services/reportError';
 
 type Props = { children: React.ReactNode };
 type State = { failed: boolean };
@@ -22,7 +22,7 @@ export class ErrorWidgetBoundary extends React.Component<Props, State> {
   }
 
   componentDidCatch(error: unknown) {
-    reportError(error);
+    reportUncaughtFlutterError(error);
   }
 
   render() {

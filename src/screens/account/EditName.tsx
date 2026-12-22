@@ -26,7 +26,7 @@ import { PopScope } from '../../components/layout/PopScope';
 import { SafeArea } from '../../components/layout/SafeArea';
 import { ScaffoldScrollView } from '../../components/layout/ScaffoldScrollView';
 import type { User } from '../../models/user';
-import { reportError } from '../../services/reportError';
+import { reportUncaughtAsyncError } from '../../services/reportError';
 import { updateUserData } from '../../services/requests/userRequests';
 import { GoToAccountSettingsScreen } from '../../state/mainApp/mainAppBloc';
 import { useMainAppBloc } from '../../state/mainApp/MainAppBlocContext';
@@ -107,7 +107,7 @@ export function EditName({ user }: { user: User }) {
                       // Not awaited (Q6); a failure was an uncaught error in Flutter.
                       updateUserData({
                         body: { first_name: firstName, last_name: lastName },
-                      }).catch(reportError);
+                      }).catch(reportUncaughtAsyncError);
                       bloc.add(new GoToAccountSettingsScreen());
                     }}
                     title="Submit"

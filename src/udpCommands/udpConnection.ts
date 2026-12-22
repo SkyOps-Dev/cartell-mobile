@@ -10,15 +10,24 @@
 // at once; react-native-udp reports a failed send in a callback, so send() here returns a promise
 // that rejects with a SocketException instead. And a send on a closed socket does nothing, as
 // dart:io's does (it returns 0). The sender's address is not checked, as in Flutter.
+//
+// The log lines are Flutter's. Its "Null packet recieved." warnings come from socket events that
+// carry no datagram (read in dart:io 3.11, not measured): the one-shot write event that follows
+// listening, and the closed event after close(), where receive() returns null. react-native-udp
+// has neither event, so the warning is written at those two moments.
 
 import dgram from 'react-native-udp';
 
 import { config } from '../config/environment';
 import { hubDestination, StateError } from '../config/hubAddress';
-import { SocketException } from '../services/exceptions';
-import { reportError } from '../services/reportError';
+import { isDartException, SocketException } from '../services/exceptions';
+import { reportError, reportUncaughtAsyncError } from '../services/reportError';
 import { AbstractUdpCommand } from './commands/abstractUdpCommand';
 import { getUdpCommand } from './udpCommandRouting';
+import { dartString } from '../utilities/dartString';
+import { getLogger } from '../utilities/logging';
+
+const log = getLogger('UDPConnection');
 
 type UdpSocket = ReturnType<typeof dgram.createSocket>;
 
@@ -52,6 +61,12 @@ export abstract class Subject<T> {
       try {
         listener.receive(message);
       } catch (error) {
+        if (!isDartException(error)) {
+          // `on Exception`: a Dart Error escapes, skipping the other listeners, and parsePacket
+          // reports it as Flutter's zone does.
+          throw error;
+        }
+        log.i(`Error in receiver. ${dartString(listener)}`);
         reportError(error);
       }
     }
@@ -111,6 +126,7 @@ export class UDPConnection extends Subject<AbstractUdpCommand> {
     if (existing === null) {
       return;
     }
+    log.i('Closing connection...');
     try {
       existing.close();
     } catch {
@@ -124,6 +140,7 @@ export class UDPConnection extends Subject<AbstractUdpCommand> {
 
   /** Waits a second, then binds the reply port on every address. */
   private async openConnection(): Promise<void> {
+    log.i('Opening connection...');
     await sleep(1000);
     const socket = dgram.createSocket({ type: 'udp4' });
     await new Promise<void>((resolve, reject) => {
@@ -146,6 +163,7 @@ export class UDPConnection extends Subject<AbstractUdpCommand> {
     socket.on('error', reportError);
     this.socket = socket;
     this.connected = true;
+    log.i('Opened UDP socket.');
   }
 
   /** Hands every datagram that arrives to the listeners, parsed. */
@@ -153,11 +171,19 @@ export class UDPConnection extends Subject<AbstractUdpCommand> {
     this.socket?.on('message', (datagram: Uint8Array) =>
       this.parsePacket(datagram),
     );
+    log.i('Listening to UDP socket');
+    // dart:io's write event, which parsePacket reads as no datagram.
+    setTimeout(() => {
+      if (!this.closed) {
+        log.w('Null packet recieved.');
+      }
+    }, 0);
   }
 
   /**
-   * A datagram as a message. A frame too short for its type throws (as ByteData does); Flutter's
-   * stream then reports it to Sentry and keeps listening, as reportError does here.
+   * A datagram as a message. A frame too short for its type throws (as ByteData does), as does an
+   * Error a listener lets through; Flutter's stream callback leaves it to the zone, which reports it
+   * to Sentry as uncaught, and keeps listening.
    */
   parsePacket(datagram: Uint8Array): void {
     try {
@@ -166,9 +192,12 @@ export class UDPConnection extends Subject<AbstractUdpCommand> {
         datagram.byteOffset,
         datagram.byteLength,
       );
-      this.update(getUdpCommand(data));
+      const command = getUdpCommand(data);
+      log.i(command);
+      log.i(`Packet: ${command.messageType} : ${command.packetToHexString()}`);
+      this.update(command);
     } catch (error) {
-      reportError(error);
+      reportUncaughtAsyncError(error);
     }
   }
 
@@ -178,6 +207,9 @@ export class UDPConnection extends Subject<AbstractUdpCommand> {
 
   /** Sends a message to the hub. Rejects with a SocketException if it could not be sent. */
   async send(packet: AbstractUdpCommand): Promise<void> {
+    log.i(`Packet Sent. --- ${packet.messageType}`);
+    log.d(packet);
+    log.i(`Packet: ${packet.messageType} : ${packet.packetToHexString()}`);
     if (this.socket === null) {
       throw new StateError('The UDP connection is not open');
     }
@@ -189,12 +221,14 @@ export class UDPConnection extends Subject<AbstractUdpCommand> {
 
   /** Closes the socket. Throws if it was never bound (Dart's unassigned late field). */
   close(): void {
+    log.i('Socket closed.');
     if (this.socket === null) {
       throw new StateError('The UDP connection was never opened');
     }
     this.closed = true;
     this.connected = false;
-    this.socket.close();
+    // dart:io's closed event, which parsePacket reads as no datagram.
+    this.socket.close(() => log.w('Null packet recieved.'));
   }
 }
 

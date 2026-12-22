@@ -8,22 +8,27 @@ import {
   JsonStructureProblemException,
   TriedToConvertFromWrongJsonTypeException,
 } from '../services/exceptions';
+import { dartString } from '../utilities/dartString';
+import { getLogger } from '../utilities/logging';
 import { isDartWhitespace } from '../utilities/textFormatters';
 import type { AbstractModel } from './abstractModel';
+
+const log = getLogger('models.dart');
 
 export type Json = Record<string, unknown>;
 
 /**
  * JsonParserErrorTracker.fromJson: a FormatException becomes
  * TriedToConvertFromWrongJsonTypeException, any other exception JsonStructureProblemException.
- * Errors (a TypeError, as Dart's failed casts are) pass through unchanged.
- * PORT-GAP: log.i("Parsing <T> : <json>").
+ * Errors (a TypeError, as Dart's failed casts are) pass through unchanged. `typeName` is the Dart
+ * type the log line names.
  */
 export function trackParse<T>(
   typeName: string,
   json: Json,
   fromJson: (json: Json) => T,
 ): T {
+  log.i(`Parsing ${typeName} : ${dartString(json)}`);
   try {
     return fromJson(json);
   } catch (e) {

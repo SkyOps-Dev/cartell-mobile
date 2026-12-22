@@ -1,8 +1,8 @@
 // Ported from frontend/test/screens/sensors/sensor_flagged_banner_test.dart
 //
-// frontend/test/screens/sensors/sensor_view_wiring_test.dart is not ported: it checks that Contact
-// Support dispatches GoToContactUsScreen on the MainAppBloc, and the Help screen it opens is not
-// built yet (a PORT-GAP on the sensor page). SensorView's tests check the button is there and live.
+// frontend/test/screens/sensors/sensor_view_wiring_test.dart is not ported yet: it checks that
+// Contact Support dispatches GoToContactUsScreen on the MainAppBloc. SensorView's tests check the
+// button is there and live.
 
 import React from 'react';
 import { StyleSheet } from 'react-native';

@@ -23,8 +23,10 @@ import {
   BiometricService,
 } from '../../services/biometricService';
 import { FailedToAutologinException } from '../../services/exceptions';
+import { dartString } from '../../utilities/dartString';
+import { getLogger } from '../../utilities/logging';
 import { NotificationApi } from '../../services/notifications';
-import { reportError } from '../../services/reportError';
+import { reportUncaughtAsyncError } from '../../services/reportError';
 import { AuthRequestManager } from '../../services/requests/authRequests';
 import { fetchDevices } from '../../services/requests/deviceRequests';
 import {
@@ -193,6 +195,7 @@ export class IsOnDevicesScreenState extends AuthState {
 // --- bloc --------------------------------------------------------------------------------
 
 export class AuthBloc extends GenericBloc<AuthState> {
+  readonly authLogger = getLogger('auth_bloc.dart');
   manager = new AuthRequestManager();
   /** The signed-in shell's state machine, made on each successful sign-in. */
   subBloc: MainAppBloc | null = null;
@@ -228,21 +231,30 @@ export type AuthEvent = GenericEvent<AuthState, AuthBloc>;
 export class AutoLoginEvent implements AuthEvent {
   async handleEvent(bloc: AuthBloc, emit: Emitter<AuthState>) {
     emit(new IsLoadingAppState());
-    // PORT-GAP: the auth logger's lines, timed by a stopwatch from here ("Got access token
-    // after …", "Found null authtoken after …", "Starting auto login...", "Auto login
-    // succeeded/failed after …ms", "Exception during load screen auth: …").
+
+    // The auth logger's lines are timed from here.
+    const startedAt = Date.now();
+    const elapsed = () => Date.now() - startedAt;
+
     try {
       // Housekeeping with its own guard: above the token check so it reaches signed-out
       // installs too, outside the retry loop so it runs once, and never able to decide whether
       // a session survives (a failure here is only logged).
       try {
         await SecureStorage.purgeLegacyCredentials();
-      } catch {
-        // PORT-GAP: authLogger.w("Could not purge legacy credentials: $e").
+      } catch (e) {
+        bloc.authLogger.w(
+          `Could not purge legacy credentials: ${dartString(e)}`,
+        );
       }
 
       const authToken = await SecureStorage.getAccessToken();
+      bloc.authLogger.i(`Got access token after ${elapsed()} milliseconds`);
+
       if (authToken === null || authToken.length === 0) {
+        bloc.authLogger.i(
+          `Found null authtoken after ${elapsed()} milliseconds`,
+        );
         emit(new IsOnWelcomeScreenState());
         return;
       }
@@ -261,7 +273,9 @@ export class AutoLoginEvent implements AuthEvent {
             // They opted in and then removed the enrolment at the OS level. Holding them at a
             // prompt the device can no longer show would be a lockout of our own making, so forget
             // the preference and carry on as a normal auto-login.
-            // PORT-GAP: authLogger.w("Biometrics no longer available; clearing the preference").
+            bloc.authLogger.w(
+              'Biometrics no longer available; clearing the preference',
+            );
             await SecureStorage.setBiometricsEnabled(false);
             break;
           case BiometricOutcome.lockedOut:
@@ -277,6 +291,7 @@ export class AutoLoginEvent implements AuthEvent {
         }
       }
 
+      bloc.authLogger.i('Starting auto login...');
       let result: Result | null = null;
       for (let i = 0; i < 3; i++) {
         result = await autoLoginMethodOnTheLoadScreen();
@@ -284,17 +299,22 @@ export class AutoLoginEvent implements AuthEvent {
           break;
         }
       }
+      const loginTime = elapsed();
 
       if (result !== null && result.failed) {
+        bloc.authLogger.i(`Auto login failed after ${loginTime}ms`);
         emit(new IsOnWelcomeScreenState());
       } else if (result !== null && result.succeeded) {
+        bloc.authLogger.i(`Auto login succeeded after ${loginTime}ms`);
+
         bloc.subBloc = new MainAppBloc(bloc);
         const devices = await fetchDevices();
         emit(new IsOnDevicesScreenState(null, null, bloc.subBloc, devices));
       } else {
         throw new FailedToAutologinException('Failed to autologin');
       }
-    } catch {
+    } catch (e) {
+      bloc.authLogger.e(`Exception during load screen auth: ${dartString(e)}`);
       emit(new IsOnWelcomeScreenState());
     }
   }
@@ -349,11 +369,11 @@ const loginErrorMessage = {
 async function offerBiometricUnlock(bloc: AuthBloc): Promise<void> {
   try {
     await offerBiometricUnlockUnguarded(bloc);
-  } catch {
+  } catch (e) {
     // By this point the tokens are stored and the user is authenticated. Anything escaping here
     // would surface as the login error popup and bounce them back to a login that worked. An
     // offer is not worth that.
-    // PORT-GAP: authLogger.w("Could not offer biometric unlock: $e").
+    bloc.authLogger.w(`Could not offer biometric unlock: ${dartString(e)}`);
   }
 }
 
@@ -421,7 +441,7 @@ export class AttemptLoggingInEvent implements AuthEvent {
       finishAutofillContext({ shouldSave: true });
       await successfulLoginStartup(data);
       // Not awaited, as in Flutter; a failure goes to the error reporter (Flutter's zone → Sentry).
-      NotificationApi.init().catch(reportError);
+      NotificationApi.init().catch(reportUncaughtAsyncError);
       await getFCMToken();
       await setUser();
       await offerBiometricUnlock(bloc);
@@ -575,7 +595,7 @@ export class AttemptLogOutEvent implements AuthEvent {
   constructor(readonly shouldLogOut = false) {}
 
   async handleEvent(bloc: AuthBloc, emit: Emitter<AuthState>) {
-    // PORT-GAP: authLogger.i("AttemptLogOutEvent shouldLogOut=$shouldLogOut").
+    bloc.authLogger.i(`AttemptLogOutEvent shouldLogOut=${this.shouldLogOut}`);
     if (this.shouldLogOut) {
       emit(new IsOnWelcomeScreenState());
       return;
@@ -595,28 +615,34 @@ export class AttemptLogOutEvent implements AuthEvent {
 const SHOULD_UNSUB_FROM_NOTIFICATIONS = true;
 
 async function logOut(bloc: AuthBloc): Promise<void> {
-  // PORT-GAP: authLogger.i("Starting log out method").
+  bloc.authLogger.i('Starting log out method');
   let fcmToken: string | null;
   try {
     fcmToken = await SecureStorage.getFCMToken();
-  } catch {
-    // PORT-GAP: authLogger.w("SecureStorage.getFCMToken failed (probably old debug-encrypted
-    // value): $e").
+  } catch (e) {
+    bloc.authLogger.w(
+      `SecureStorage.getFCMToken failed (probably old debug-encrypted value): ${dartString(
+        e,
+      )}`,
+    );
     fcmToken = null;
   }
   try {
     if (fcmToken != null) {
-      // PORT-GAP: authLogger.i("token not null, deleting message data").
+      bloc.authLogger.i('token not null, deleting message data');
       // The server answers 405 (no DELETE on the list), so the token stays registered.
       await deleteMessagingData({ token: fcmToken, type: 'token' });
     }
     if (SHOULD_UNSUB_FROM_NOTIFICATIONS) {
-      // PORT-GAP: authLogger.i("unsub true, calling firebase").
+      bloc.authLogger.i('unsub true, calling firebase');
       await deleteToken(getMessaging());
     }
-  } catch {
-    // PORT-GAP: authLogger.w("Failed to delete messaging data. This is not vital so we can
-    // continue: $e").
+  } catch (e) {
+    bloc.authLogger.w(
+      `Failed to delete messaging data. This is not vital so we can continue: ${dartString(
+        e,
+      )}`,
+    );
   }
 
   // Two guards, because the failures are not equivalent. The refresh token lasts 180 days with
@@ -626,8 +652,8 @@ async function logOut(bloc: AuthBloc): Promise<void> {
   try {
     await SecureStorage.deleteRefreshToken();
     await SecureStorage.deleteAccessToken();
-  } catch {
-    // PORT-GAP: authLogger.e("Log out could not clear the session: $e").
+  } catch (e) {
+    bloc.authLogger.e(`Log out could not clear the session: ${dartString(e)}`);
     bloc.showMessage({
       kind: 'PopupError',
       title: 'Could Not Sign Out',
@@ -643,9 +669,11 @@ async function logOut(bloc: AuthBloc): Promise<void> {
     // Otherwise the next account on this device inherits a gate it never opted into, and is never
     // offered the opt-in because the preference is no longer null.
     await SecureStorage.deleteBiometricsEnabled();
-  } catch {
-    // PORT-GAP: authLogger.w("Log out could not fully clear local state: $e").
+  } catch (e) {
+    bloc.authLogger.w(
+      `Log out could not fully clear local state: ${dartString(e)}`,
+    );
   }
   bloc.add(new AttemptLogOutEvent(true));
-  // PORT-GAP: authLogger.i("Finished log out method").
+  bloc.authLogger.i('Finished log out method');
 }

@@ -8,8 +8,10 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 
-// Flutter's PackageInfo.fromPlatform() on Android (package_info_plus): the installed package's
-// versionName and its long version code. React Native has no built-in equivalent. The iOS side is
+// Flutter's PackageInfo.fromPlatform() on Android (package_info_plus 8.3.1): the installed
+// package's versionName, its long version code, and its label (the Help screen's "App Name").
+// The label is the application's, as the launcher shows it: "Cartell", or "Cartell RN" for the
+// side-by-side dev copy. React Native has no built-in equivalent. The iOS side is
 // ios/Cartell/PackageInfoModule.m; both are called through src/services/packageInfo.ts.
 class PackageInfoModule(reactContext: ReactApplicationContext) :
     ReactContextBaseJavaModule(reactContext) {
@@ -36,6 +38,7 @@ class PackageInfoModule(reactContext: ReactApplicationContext) :
       val result = Arguments.createMap()
       result.putString("version", info.versionName ?: "")
       result.putString("buildNumber", buildNumber.toString())
+      result.putString("appName", info.applicationInfo?.loadLabel(manager)?.toString() ?: "")
       promise.resolve(result)
     } catch (error: PackageManager.NameNotFoundException) {
       promise.reject("package_info", error)

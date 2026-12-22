@@ -63,7 +63,7 @@ import { showSuccess } from '../../components/popups/toasts';
 import { IconButtonRowEntry } from '../../components/threeButtonRows/IconButtonRowEntry';
 import { TimedPullToRefresh } from '../../components/TimedPullToRefresh';
 import type { Device } from '../../models/device';
-import { reportError } from '../../services/reportError';
+import { reportUncaughtAsyncError } from '../../services/reportError';
 import {
   deleteDevice,
   setDevice,
@@ -88,6 +88,10 @@ import {
 } from '../../theme/colors';
 import { ambientTextStyle, merge, toRN } from '../../theme/typography';
 import { formatDateAndTime } from '../../utilities/textFormatters';
+import { dartString } from '../../utilities/dartString';
+import { getLogger } from '../../utilities/logging';
+
+const log = getLogger('device_view.dart');
 
 type Props = {
   device: Device;
@@ -125,8 +129,8 @@ export function DeviceView({
       const updated = await setDevice(device.id);
       setShownDevice(updated);
       setUpdatedAt(new Date());
-    } catch {
-      // PORT-GAP: log.e('Error refreshing device: $e').
+    } catch (e) {
+      log.e(`Error refreshing device: ${dartString(e)}`);
     }
   };
 
@@ -175,7 +179,7 @@ export function DeviceView({
             popMenu();
             readDevicesBloc().add(new GoToDevicesHomeScreen());
           }
-        })().catch(reportError);
+        })().catch(reportUncaughtAsyncError);
       },
     });
   };
@@ -241,7 +245,9 @@ export function DeviceView({
                       onTap={() => {
                         // Not awaited: the toast shows whatever the answer. A failure is the
                         // uncaught error Flutter's Sentry would catch.
-                        triggerIntegrator(device.id).catch(reportError);
+                        triggerIntegrator(device.id).catch(
+                          reportUncaughtAsyncError,
+                        );
                         showSuccess('Sent message to open gate');
                       }}
                       label="Open Gate"

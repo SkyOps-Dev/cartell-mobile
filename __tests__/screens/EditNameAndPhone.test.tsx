@@ -231,6 +231,8 @@ describe('Edit Phone', () => {
       screen.getByText('Something went wrong. Please try again.'),
     ).toBeTruthy();
     expect(screen.queryByText('Enter Your Phone Number.')).toBeNull();
+    // friendly_error_view_usage_test.dart: never the raw error text.
+    expect(screen.queryByText(/NoAccountInformationFoundException/)).toBeNull();
     const codes = report.mock.calls.map(
       ([e]) => (e as { cause: string }).cause,
     );

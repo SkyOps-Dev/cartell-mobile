@@ -24,10 +24,12 @@
 // The camera stops while the app is in the background, as mobile_scanner does.
 // Scanning uses react-native-vision-camera 5 with its barcode scanner (Google ML Kit on both
 // platforms, as mobile_scanner uses), every barcode format, as mobile_scanner's default.
-// PORT-GAP: SentryMask over the camera (masks the preview in Sentry error screenshots).
-// PORT-GAP: "Scanning is not supported on this device." for a phone with no camera; here that
-// shows as the generic camera error, or stays black.
+// The camera area is masked in Sentry error screenshots (SentryMask): text and images are masked
+// anyway, but a camera feed is neither.
+// Not copied: "Scanning is not supported on this device." for a phone with no camera; here that
+// shows as the generic camera error, or stays black (accepted difference, the developer's decision 2026-12-17, PARITY_ISSUES P60).
 
+import { Mask } from '@sentry/react-native';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AppState,
@@ -233,7 +235,9 @@ export function MobileScannerSimple({
       }
     >
       <View style={styles.body}>
-        <ScannerCamera onDetect={handleBarcode} />
+        <Mask style={StyleSheet.absoluteFill}>
+          <ScannerCamera onDetect={handleBarcode} />
+        </Mask>
         <View style={[styles.panel, { height: height / 4 }]}>{panel}</View>
       </View>
     </Scaffold>
@@ -276,7 +280,8 @@ function ScannerCamera({
     barcodeFormats: BARCODE_FORMATS,
     onBarcodeScanned: onDetect,
     onError: () => {
-      // PORT-GAP: mobile_scanner reports scan errors on its barcodes stream, which nothing reads.
+      // mobile_scanner reports scan errors on its barcodes stream, which nothing in the app reads;
+      // nothing here either (accepted difference, the developer's decision 2026-12-17, PARITY_ISSUES P60).
     },
   });
 

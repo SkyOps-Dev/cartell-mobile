@@ -10,9 +10,6 @@
 // Account Settings shows its skeleton until both the user and the profile have landed; a build
 // error there (quirk Q30) becomes Flutter's grey release ErrorWidget in place of the screen.
 // The bloc is provided to every screen and the side menu (BlocProvider / context.read).
-// PORT-GAP: Help (ContactUs).
-// PORT-GAP: the Alexa cheat sheet.
-// PORT-GAP: the hub light guide.
 
 import React, { useEffect, useMemo, useSyncExternalStore } from 'react';
 
@@ -27,7 +24,10 @@ import {
   IsOnAccountSettingsEditPasswordScreenState,
   IsOnAccountSettingsEditPhoneNumberScreenState,
   IsOnAccountSettingsScreenState,
+  IsOnAlexaHelpScreenState,
+  IsOnContactUsScreenState,
   IsOnEventHistoryScreenState,
+  IsOnHubLightsHelpScreenState,
   IsOnHubsScreenState,
   MainAppBloc,
   MainAppState,
@@ -40,6 +40,9 @@ import { EditPassword } from './account/EditPassword';
 import { EditPhone } from './account/EditPhone';
 import { DevicesRouter } from './DevicesRouter';
 import { History } from './events/History';
+import { AlexaCheatSheet } from './misc/AlexaCheatSheet';
+import { ContactUs } from './misc/ContactUs';
+import { HubLightsHelpScreen } from './misc/HubLightsHelpScreen';
 import { LoadScreen } from './welcome/LoadScreen';
 
 export function MainAppRouter({
@@ -114,6 +117,9 @@ function screenFor(
       element: <History event={state.event} refresh={state.refresh} />,
     };
   }
+  if (state instanceof IsOnContactUsScreenState) {
+    return { key: 'ContactUs', element: <ContactUs /> };
+  }
   if (state instanceof IsOnAccountSettingsEditNameScreenState) {
     return { key: 'EditName', element: <EditName user={state.user} /> };
   }
@@ -125,6 +131,15 @@ function screenFor(
   }
   if (state instanceof IsOnAccountSettingsEditPhoneNumberScreenState) {
     return { key: 'EditPhone', element: <EditPhone user={state.user} /> };
+  }
+  if (state instanceof IsOnHubLightsHelpScreenState) {
+    return { key: 'HubLightsHelpScreen', element: <HubLightsHelpScreen /> };
+  }
+  if (state instanceof IsOnAlexaHelpScreenState) {
+    return {
+      key: 'AlexaCheatSheet',
+      element: <AlexaCheatSheet isConnected={state.isConnected} />,
+    };
   }
   throw new Error(`Encountered Unknown State: ${state.constructor.name}`);
 }

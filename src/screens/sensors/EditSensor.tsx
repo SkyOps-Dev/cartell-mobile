@@ -28,7 +28,7 @@ import { SafeArea } from '../../components/layout/SafeArea';
 import { ScaffoldScrollView } from '../../components/layout/ScaffoldScrollView';
 import type { Device } from '../../models/device';
 import type { Sensor } from '../../models/sensor';
-import { reportError } from '../../services/reportError';
+import { reportUncaughtAsyncError } from '../../services/reportError';
 import { updateSensorData } from '../../services/requests/sensorRequests';
 import { GoToSpecificSensorScreenEvent } from '../../state/devices/devicesBloc';
 import { useReadDevicesBloc } from '../../state/devices/DevicesBlocContext';
@@ -116,7 +116,7 @@ export function EditSensor({ device, sensor, save = updateSensorData }: Props) {
                 <RoundedButton
                   padding={styles.buttonPadding}
                   onPressed={() => {
-                    updateSensor().catch(reportError);
+                    updateSensor().catch(reportUncaughtAsyncError);
                   }}
                   title="Submit"
                   buttonColor={kCartellBlue}

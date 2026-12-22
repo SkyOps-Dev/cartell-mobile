@@ -218,8 +218,8 @@ describe('sending and receiving', () => {
     UDPConnection.clearConnection();
   });
 
-  test('a datagram too short to read is reported, and listening goes on', async () => {
-    const report = jest.spyOn(errorReporter, 'reportError');
+  test('a datagram too short to read is reported as uncaught, and listening goes on', async () => {
+    const report = jest.spyOn(errorReporter, 'reportUncaughtAsyncError');
     const connection = await open();
     const received: AbstractUdpCommand[] = [];
     connection.addListener({ receive: message => received.push(message) });

@@ -20,6 +20,9 @@ import {
 import { reportError } from '../reportError';
 import { AuthRequestManager } from './authRequests';
 import { NetworkHelper } from './networkHelper';
+import { getLogger } from '../../utilities/logging';
+
+const log = getLogger('request.dart');
 
 /** auth(); on failure 2a380 is reported and UpdateTokenFailedException thrown. */
 async function authOrThrow(): Promise<void> {
@@ -54,7 +57,7 @@ export async function checkForRunningFirmwareUpdate(
   if (response.statusCode === 200 || response.statusCode === 202) {
     return (JSON.parse(response.body) as Json[]).map(parseFirmwareUpdate);
   }
-  // PORT-GAP: log.i(response.statusCode).
+  log.i(response.statusCode);
   reportError(new UnrecognizedFirmwareUpdate('Error Code d7562:'));
   throw new UnrecognizedFirmwareUpdate('Failed to load data');
 }
@@ -66,10 +69,10 @@ export async function getLatestESP32APPFirmware(): Promise<Firmware> {
     `${nodeBaseUrlHttp()}/latest-esp32-app/`,
   ).getSecureData();
   if (response.statusCode === 200) {
-    // PORT-GAP: log.i(response.body).
+    log.i(response.body);
     return parseFirmware(first(JSON.parse(response.body) as Json[]));
   }
-  // PORT-GAP: log.i(response.statusCode).
+  log.i(response.statusCode);
   reportError(new ESP32UnableToGetLatestFirmware('Error Code d7562:'));
   throw new ESP32UnableToGetLatestFirmware('Failed to load data');
 }
@@ -81,10 +84,10 @@ export async function getLatestRFM6601APPFirmware(): Promise<Firmware> {
     `${nodeBaseUrlHttp()}/latest-rfm6601-app/`,
   ).getSecureData();
   if (response.statusCode === 200) {
-    // PORT-GAP: log.i(response.body).
+    log.i(response.body);
     return parseFirmware(first(JSON.parse(response.body) as Json[]));
   }
-  // PORT-GAP: log.i(response.statusCode).
+  log.i(response.statusCode);
   reportError(new RFM6601UnableToGetLatestFirmware('Error Code d7562:'));
   throw new RFM6601UnableToGetLatestFirmware('Failed to load data');
 }
@@ -102,7 +105,7 @@ export async function getDeviceUpdateStatus(
     const response = await new NetworkHelper(
       `${nodeBaseUrlHttp()}/firmware_update/${id}`,
     ).getSecureData();
-    // PORT-GAP: log.i("fw_update_packet:<body>").
+    log.i(`fw_update_packet:${response.body}`);
     return parseFirmwareUpdate(JSON.parse(response.body) as Json);
   } catch (error) {
     reportError(error);

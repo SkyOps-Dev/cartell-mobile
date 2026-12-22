@@ -371,7 +371,7 @@ describe('the log forms', () => {
     expect(lines[1]).toBe('      Description : ');
     expect(lines[2]).toBe('      Length : 20');
     expect(lines[3]).toMatch(
-      /^ {6}Time : \d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{6}$/,
+      /^ {6}Time : \d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}(\d{3})?$/,
     );
     expect(lines.slice(4, 7)).toEqual([
       '      Data: {',

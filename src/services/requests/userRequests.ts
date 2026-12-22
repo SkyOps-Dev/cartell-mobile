@@ -18,6 +18,9 @@ import { reportError } from '../reportError';
 import { SecureStorage } from '../secureStorage';
 import { AuthRequestManager } from './authRequests';
 import { HttpResponse, NetworkHelper } from './networkHelper';
+import { getLogger } from '../../utilities/logging';
+
+const log = getLogger('request.dart');
 
 /** auth() fails → report `code` and throw `exception` with `message`. */
 async function requireSession(
@@ -116,9 +119,10 @@ export async function setUser(): Promise<User> {
   ).getSecureData();
   if (response.statusCode === 200) {
     // userParser.fromJson parses and adds the user to DataPersistor<User>.
-    // PORT-GAP: through the shared cache's parser, not the side menu's stand-in.
+    // Here into the side menu's stand-in, not a shared cache (P60).
     return persistUser(parseUser(JSON.parse(response.body)));
   }
+  log.i(response.statusCode);
   reportError(new NoAccountInformationFoundException('Error Code 15955:'));
   throw new NoAccountInformationFoundException('Failed to fetch profile');
 }
@@ -141,6 +145,7 @@ export async function updateUserData({
   if (response.statusCode === 200) {
     return response.body;
   }
+  log.i(response.statusCode);
   reportError(new UnableToUpdateUserInformationException('Error Code 68abd:'));
   throw new UnableToUpdateUserInformationException('Failed to update profile');
 }
@@ -164,9 +169,11 @@ export async function setProfileNotificationPolicy(
     body: { should_send_notification: dartBool(shouldEnable) },
   });
   if (response.statusCode === 200) {
-    // PORT-GAP: log.i(response.body), log.i('successfully updated').
+    log.i(response.body);
+    log.i('successfully updated');
     return;
   }
+  log.i(response.statusCode);
   reportError(new UnableToUpdateUserInformationException('Error Code aa1dc:'));
   throw new UnableToUpdateUserInformationException('Failed to update profile');
 }
@@ -187,9 +194,11 @@ export async function setUserEmailNotificationPolicy(
     body: { should_send_emails: dartBool(shouldEnable) },
   });
   if (response.statusCode === 200) {
-    // PORT-GAP: log.i(response.body), log.i('successfully updated').
+    log.i(response.body);
+    log.i('successfully updated');
     return;
   }
+  log.i(response.statusCode);
   reportError(new UnableToUpdateUserInformationException('Error Code f5e37:'));
   throw new UnableToUpdateUserInformationException('Failed to update profile');
 }
@@ -236,6 +245,7 @@ export async function deleteAccount({
   await SecureStorage.deleteRefreshToken();
   await SecureStorage.deleteAccessToken();
 
-  // PORT-GAP: log.i(res.statusCode), log.i(res.body).
+  log.i(response.statusCode);
+  log.i(response.body);
   return response;
 }

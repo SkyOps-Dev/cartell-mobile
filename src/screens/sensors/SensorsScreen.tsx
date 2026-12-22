@@ -53,6 +53,8 @@ import {
   merge,
   toRN,
 } from '../../theme/typography';
+import { dartString } from '../../utilities/dartString';
+import { debugPrint } from '../../utilities/logging';
 
 const LARGE_SCREEN_SIZE = 800;
 
@@ -68,8 +70,8 @@ export function SensorsScreen({ device: openedWith }: { device: Device }) {
   const refreshSensors = async () => {
     try {
       setShownDevice(await setDevice(device.id));
-    } catch {
-      // PORT-GAP: debugPrint('Error refreshing sensors: $e').
+    } catch (e) {
+      debugPrint(`Error refreshing sensors: ${dartString(e)}`);
     }
   };
 

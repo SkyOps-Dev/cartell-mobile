@@ -6,6 +6,13 @@ apply plugin: "com.facebook.react"
 // (app/google-services.json); "rn" uses app/src/rn/google-services.json, the same registered
 // Firebase app under the dev copy's package name (decision D3; FEATURES_FRONTEND F10, decision A).
 apply plugin: "com.google.gms.google-services"
+// Sentry: uploads a release build's JavaScript source maps, so its stack traces are readable
+// (Flutter uploads its debug symbols with `dart run sentry_dart_plugin`). Only when the machine
+// has the credentials, read from the environment as Flutter's are: SENTRY_AUTH_TOKEN, SENTRY_ORG
+// and SENTRY_PROJECT. Without them a release build skips the upload rather than failing.
+if (System.getenv("SENTRY_AUTH_TOKEN")) {
+    apply from: "../../node_modules/@sentry/react-native/sentry.gradle"
+}
 
 /**
  * This is the configuration block to customize your React Native Android app.

@@ -4,9 +4,12 @@
 // for an expired session, and only with onSignIn), "Retry" (with onRetry)]].
 // No caller passes onSignIn or onRetry yet (Edit Phone, the feedback panel); the buttons are
 // ported with the component, and its Flutter tests with them.
+// The message has no style of its own in Flutter: it takes the DefaultTextStyle where the view
+// sits. That is the ambient body text everywhere but the feedback panel, which empties it
+// (`messageStyle`).
 
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, TextStyle, View } from 'react-native';
 
 import {
   AccountFetchFailedException,
@@ -32,9 +35,16 @@ type Props = {
   error: unknown;
   onRetry?: () => void;
   onSignIn?: () => void;
+  /** The DefaultTextStyle at the call site, when it is not the ambient body text. */
+  messageStyle?: TextStyle;
 };
 
-export function FriendlyErrorView({ error, onRetry, onSignIn }: Props) {
+export function FriendlyErrorView({
+  error,
+  onRetry,
+  onSignIn,
+  messageStyle = ambientMessageStyle,
+}: Props) {
   const actions: React.ReactElement[] = [];
   if (error instanceof AuthExpiredException && onSignIn !== undefined) {
     actions.push(
@@ -52,7 +62,7 @@ export function FriendlyErrorView({ error, onRetry, onSignIn }: Props) {
         color={MaterialColors.orange}
       />
       <View style={styles.gap} />
-      <Text style={messageStyle}>{messageFor(error)}</Text>
+      <Text style={[messageStyle, styles.centred]}>{messageFor(error)}</Text>
       {actions.length > 0 && (
         <>
           <View style={styles.gap} />
@@ -63,14 +73,14 @@ export function FriendlyErrorView({ error, onRetry, onSignIn }: Props) {
   );
 }
 
-const messageStyle = {
+const ambientMessageStyle = {
   ...toRN(ambientTextStyle),
-  textAlign: 'center' as const,
   includeFontPadding: false,
 };
 
 const styles = StyleSheet.create({
   padding: { padding: 24, alignItems: 'center' },
+  centred: { textAlign: 'center' },
   gap: { height: 12 },
   actions: { flexDirection: 'row', justifyContent: 'center' },
 });

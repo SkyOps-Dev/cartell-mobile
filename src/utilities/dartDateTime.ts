@@ -21,7 +21,10 @@ export class DartDateTime {
     return new Date(Math.floor(this.microsecondsSinceEpoch / 1000));
   }
 
-  /** DateTime.toString: "2026-11-23 10:15:30.123456", with a trailing Z when UTC. */
+  /**
+   * DateTime.toString: "2026-11-23 10:15:30.123456", with a trailing Z when UTC. The last three
+   * digits (microseconds) are left out when they are zero: "10:15:30.123" (date_time.dart).
+   */
   toString(): string {
     const date = this.toDate();
     const utc = this.isUtc;
@@ -35,6 +38,10 @@ export class DartDateTime {
     const second = utc ? date.getUTCSeconds() : date.getSeconds();
     const micros =
       ((this.microsecondsSinceEpoch % 1_000_000) + 1_000_000) % 1_000_000;
+    const millisecond = Math.floor(micros / 1000);
+    const microsecond = micros % 1000;
+    const fraction =
+      pad(millisecond, 3) + (microsecond === 0 ? '' : pad(microsecond, 3));
     const yearText =
       year < 0
         ? `-${pad(-year, 4)}`
@@ -43,7 +50,7 @@ export class DartDateTime {
         : pad(year, 4);
     return (
       `${yearText}-${pad(month)}-${pad(day)} ${pad(hour)}:${pad(minute)}:` +
-      `${pad(second)}.${pad(micros, 6)}${utc ? 'Z' : ''}`
+      `${pad(second)}.${fraction}${utc ? 'Z' : ''}`
     );
   }
 }

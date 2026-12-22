@@ -5,18 +5,26 @@
 import { Json, trackParse } from './jsonParser';
 import { Location, parseLocation } from './location';
 
-export type Profile = {
-  user: number;
-  shouldSendNotification: boolean;
-  locations: Location[];
-  alexaEnabled: boolean;
-};
+/** A class, as Flutter's is, so a log line prints it as Dart does: "Instance of 'Profile'". */
+export class Profile {
+  constructor(
+    public user: number,
+    public shouldSendNotification: boolean,
+    public locations: Location[],
+    public alexaEnabled: boolean,
+  ) {}
+}
 
 export function parseProfile(json: Json): Profile {
-  return trackParse('Profile', json, j => ({
-    user: j.user as number,
-    shouldSendNotification: j.should_send_notification as boolean,
-    locations: (j.locations as Json[]).map(parseLocation),
-    alexaEnabled: j.alexa_enabled as boolean,
-  }));
+  return trackParse(
+    'Profile',
+    json,
+    j =>
+      new Profile(
+        j.user as number,
+        j.should_send_notification as boolean,
+        (j.locations as Json[]).map(parseLocation),
+        j.alexa_enabled as boolean,
+      ),
+  );
 }

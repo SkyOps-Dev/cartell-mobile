@@ -19,6 +19,7 @@ import { AttemptLogOutEvent, AuthBloc } from '../../src/state/auth/authBloc';
 import { AuthBlocProvider } from '../../src/state/auth/AuthBlocContext';
 import {
   GoToAccountSettingsScreen,
+  GoToContactUsScreen,
   GoToEventHistoryScreen,
   GoToHubsScreenEvent,
   MainAppBloc,
@@ -133,14 +134,15 @@ describe('the NavBar as a drawer, at or below LARGE_SCREEN_SIZE', () => {
     expect(authAdds).toHaveLength(0);
   });
 
-  test('Help closes the drawer (its screen comes in a later part)', async () => {
+  test('Help closes the drawer and opens Help', async () => {
     await pumpAppScaffold();
     await openDrawer();
     await fireEvent.press(screen.getByText('Help'));
     await settle();
     expect(screen.queryByText('Help')).toBeNull();
     expect(authAdds).toHaveLength(0);
-    expect(mainAppAdds).toHaveLength(0);
+    expect(mainAppAdds).toHaveLength(1);
+    expect(mainAppAdds[0]).toBeInstanceOf(GoToContactUsScreen);
   });
 
   test('Event History closes the drawer and opens All Event History', async () => {

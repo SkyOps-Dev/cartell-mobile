@@ -3,12 +3,10 @@
 // so by the time the shell appears it is already on the Hubs state.
 //
 // Built so far: the loading and Hubs states, GoToHubsScreenEvent and the error recovery; Account
-// Settings and its three edit forms (name, password, phone number); All Event History.
-// PORT-GAP: GoBackNStatesEvent and showMessage (forwarding to the AuthBloc's message stream),
-// with the first screen that uses them.
-// PORT-GAP: IsOnContactUsScreenState + GoToContactUsScreen.
-// PORT-GAP: IsOnAlexaHelpScreenState(isConnected) + GoToAlexaHelpScreenState.
-// PORT-GAP: IsOnHubLightsHelpScreenState + GoToHubLightsHelpScreenEvent.
+// Settings and its three edit forms (name, password, phone number); All Event History; Help, the
+// Alexa voice command guide and the hub light guide; GoBackNStatesEvent.
+// showMessage (forwarding to the AuthBloc's message stream) is not ported: nothing in Flutter
+// calls MainAppBloc.showMessage (dead code, D11).
 
 import { Event } from '../../models/event';
 import type { Profile } from '../../models/profile';
@@ -34,8 +32,8 @@ import {
 export abstract class MainAppState extends GenericState {
   readonly timestamp = stateTimestamp();
 
-  get props() {
-    return [...super.props, this.timestamp];
+  get props(): unknown[] {
+    return [super.props, this.timestamp];
   }
 }
 
@@ -61,8 +59,8 @@ export class IsOnAccountSettingsScreenState extends MainAppState {
     super();
   }
 
-  get props() {
-    return [...super.props, this.user, this.profile];
+  get props(): unknown[] {
+    return [super.props, this.user, this.profile];
   }
 }
 
@@ -94,10 +92,26 @@ export class IsOnEventHistoryScreenState extends MainAppState {
     super();
   }
 
-  get props() {
-    return [...super.props, this.event, this.refresh];
+  get props(): unknown[] {
+    return [super.props, this.event, this.refresh];
   }
 }
+
+/** Help (screens/misc/contact_us.dart). */
+export class IsOnContactUsScreenState extends MainAppState {}
+
+/**
+ * The Alexa voice command guide. `isConnected` is the profile's `alexa_enabled`, reloaded on the
+ * way in. Not in props, as in Flutter (the timestamp keeps every emit distinct anyway).
+ */
+export class IsOnAlexaHelpScreenState extends MainAppState {
+  constructor(readonly isConnected: boolean) {
+    super();
+  }
+}
+
+/** The hub light guide (screens/misc/hub_lights.dart). */
+export class IsOnHubLightsHelpScreenState extends MainAppState {}
 
 // --- bloc --------------------------------------------------------------------------------
 
@@ -230,5 +244,47 @@ export class GoToAccountSettingsEditPhoneNumberScreenEvent
 
   async handleEvent(_bloc: MainAppBloc, emit: Emitter<MainAppState>) {
     emit(new IsOnAccountSettingsEditPhoneNumberScreenState(this.user));
+  }
+}
+
+/**
+ * frontend/lib/bloc/main_app/events/go_back_n_states_event.dart: the screen `statesToPop` steps
+ * back on the back-stack (the Hubs state when nothing is left), emitted again as it was.
+ */
+export class GoBackNStatesEvent implements MainAppEvent {
+  constructor(readonly statesToPop: number) {}
+
+  async handleEvent(bloc: MainAppBloc, emit: Emitter<MainAppState>) {
+    emit(bloc.popState(this.statesToPop));
+  }
+}
+
+/**
+ * frontend/lib/bloc/main_app/events/go_to_contact_us_screen.dart: Help, at once (nothing to
+ * fetch). From the side menu and a flagged sensor's Contact Support.
+ */
+export class GoToContactUsScreen implements MainAppEvent {
+  async handleEvent(_bloc: MainAppBloc, emit: Emitter<MainAppState>) {
+    emit(new IsOnContactUsScreenState());
+  }
+}
+
+/**
+ * frontend/lib/bloc/main_app/events/go_to_alexa_help_screen_state.dart: Help's Alexa Voice
+ * Commands. The loading screen while the profile is reloaded, then the guide with its Connected /
+ * Not Connected badge. A failed reload goes to the error recovery.
+ */
+export class GoToAlexaHelpScreenState implements MainAppEvent {
+  async handleEvent(_bloc: MainAppBloc, emit: Emitter<MainAppState>) {
+    emit(new IsLoadingMainAppState());
+    const profile = await setProfile();
+    emit(new IsOnAlexaHelpScreenState(profile.alexaEnabled));
+  }
+}
+
+/** frontend/lib/bloc/main_app/events/go_to_hub_lights_help_screen.dart: Help's Hub Light Guide. */
+export class GoToHubLightsHelpScreenEvent implements MainAppEvent {
+  async handleEvent(_bloc: MainAppBloc, emit: Emitter<MainAppState>) {
+    emit(new IsOnHubLightsHelpScreenState());
   }
 }

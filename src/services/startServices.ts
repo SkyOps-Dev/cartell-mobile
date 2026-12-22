@@ -2,6 +2,10 @@
 // before the first screen (main.dart innerMain → registerServices).
 
 import { AuthRequestManager } from './requests/authRequests';
+import { ResultStatus } from './result';
+import { getLogger } from '../utilities/logging';
+
+const log = getLogger('start_services.dart');
 
 let backgroundAuth: ReturnType<typeof setInterval> | null = null;
 
@@ -16,10 +20,29 @@ export function registerServices(): void {
  * is what notices maintenance or a lost connection, and the server coming back.
  */
 export function setupBackgroundAuth(): void {
-  // PORT-GAP: log "Starting Timer", and each tick's run number and result.
+  log.i('Starting Timer');
+
+  let numTimesRun = 0;
   const manager = new AuthRequestManager();
-  backgroundAuth = setInterval(() => {
-    manager.auth({ shouldForceAuth: false });
+  backgroundAuth = setInterval(async () => {
+    log.i('running timer');
+    numTimesRun++;
+    log.i(`run#${numTimesRun}`);
+    const result = await manager.auth({ shouldForceAuth: false });
+    switch (result.status) {
+      case ResultStatus.SUCCESS:
+        log.i(`Authenticated Successfully ${numTimesRun}`);
+        break;
+      case ResultStatus.NOT_SIGNED_IN:
+        log.i(`Not signed in; skipping auth ${numTimesRun}`);
+        break;
+      case ResultStatus.OFFLINE:
+        log.i(`Server unreachable; skipping auth ${numTimesRun}`);
+        break;
+      case ResultStatus.FAILURE:
+        log.w(`Failed to Authenticate: ${numTimesRun}`);
+        break;
+    }
   }, 15000);
 }
 

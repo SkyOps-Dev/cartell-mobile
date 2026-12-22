@@ -2,9 +2,9 @@
 // holding only what the side menu reads. setUser() puts each user it fetches here, as Flutter's
 // userParser (a PersistedJsonParser) adds every parsed User to the persistor, and the NavBar reads
 // the first one, as navbar.dart does.
-// PORT-GAP: replace this with the shared in-memory cache, DataPersistor<User> (registered in
-// registerPersistors), which every User read and write goes through. Until then nothing else may
-// read users from here.
+// Kept instead of the shared in-memory cache, DataPersistor<User>, which every User read and
+// write goes through in Flutter (accepted difference, the developer's decision 2026-12-17, PARITY_ISSUES P60). Nothing else may read users
+// from here.
 //
 // Same rules as the persistor, so the side menu behaves the same:
 // - keyed by id, in insertion order (Dart's default LinkedHashMap);

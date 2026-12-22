@@ -22,9 +22,12 @@ import {
   NoHubInformationAvailableException,
   UpdateTokenFailedException,
 } from '../exceptions';
-import { reportError } from '../reportError';
+import { reportBreadcrumb, reportError, runtimeTypeName } from '../reportError';
 import { AuthRequestManager } from './authRequests';
 import { type HttpResponse, NetworkHelper } from './networkHelper';
+import { getLogger } from '../../utilities/logging';
+
+const log = getLogger('request.dart');
 
 /**
  * Has the hub registered a live connection yet? GET /devices/{id}/ (no auth() first: the requester
@@ -41,7 +44,7 @@ export async function probeHubRegistration(
       `${nodeBaseUrlHttp()}/devices/${device.id}/`,
     ).getSecureData();
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      // PORT-GAP: log.w('Registration probe got HTTP ${res.statusCode}').
+      log.w(`Registration probe got HTTP ${response.statusCode}`);
       return new HubCheckUnavailable(HubCheckUnavailableReason.server);
     }
     const parsed = parseDevice(JSON.parse(response.body) as Json);
@@ -49,9 +52,14 @@ export async function probeHubRegistration(
       ? new HubRegistered()
       : new HubNotYetRegistered();
   } catch (error) {
-    // PORT-GAP: Sentry.addBreadcrumb(category 'pairing', 'registration probe unavailable',
-    // data {reason, errorType}, level info).
-    return new HubCheckUnavailable(classifyProbeFailure(error));
+    const reason = classifyProbeFailure(error);
+    reportBreadcrumb({
+      category: 'pairing',
+      message: 'registration probe unavailable',
+      data: { reason, errorType: runtimeTypeName(error) },
+      level: 'info',
+    });
+    return new HubCheckUnavailable(reason);
   }
 }
 
@@ -65,7 +73,7 @@ export async function fetchDevices(): Promise<Device[]> {
     // On the Node backend since 2026-10-27.
     `${nodeBaseUrlHttp()}/devices/`,
   ).getSecureData();
-  // PORT-GAP: log.i(response.body).
+  log.i(response.body);
   if (response.statusCode === 200) {
     return (JSON.parse(response.body) as Json[]).map(parseDevice);
   }
@@ -88,11 +96,13 @@ export async function queryHubHealth(deviceId: number): Promise<void> {
     `${nodeBaseUrlHttp()}/devices/${deviceId}/message/get_health/`,
   ).postSecureData({ body: {} });
   if (response.statusCode < 300) {
-    // PORT-GAP: log.i(response.body); log.i('successful query').
+    log.i(response.body);
+    log.i('successful query');
     return;
   }
   reportError(new NoHubInformationAvailableException('Error Code 70a42:'));
-  // PORT-GAP: log.i(response.statusCode); log.i('Failed to query device $d').
+  log.i(response.statusCode);
+  log.i(`Failed to query device ${deviceId}`);
 }
 
 /**
@@ -108,11 +118,16 @@ async function sendIntegratorMessage(
     `${nodeBaseUrlHttp()}/devices/${deviceId}/message/${command}/`,
   ).postSecureData({ body: {} });
   if (response.statusCode < 300) {
-    // PORT-GAP: log.i(response.body); then 'successfully updated' (pair_to_sounder) or
-    // 'successfully sent pair to integrator' (the other two, the same words for both).
+    log.i(response.body);
+    // Trigger Integrator logs the same words as Pair Integrator, as in Flutter.
+    log.i(
+      command === 'pair_to_sounder'
+        ? 'successfully updated'
+        : 'successfully sent pair to integrator',
+    );
     return;
   }
-  // PORT-GAP: log.i(response.statusCode).
+  log.i(response.statusCode);
   reportError(new NoHubInformationAvailableException('Error Code 7466e:'));
   throw new NoHubInformationAvailableException('Failed to load data');
 }
@@ -195,7 +210,7 @@ export async function setDevice(deviceId: number): Promise<Device> {
     `${nodeBaseUrlHttp()}/devices/${deviceId}/`,
   ).getSecureData();
   if (response.statusCode === 200) {
-    // PORT-GAP: log.i(response.body).
+    log.i(response.body);
     return parseDevice(JSON.parse(response.body) as Json);
   }
   reportError(new NoHubInformationAvailableException('Error Code e412a:'));
@@ -221,7 +236,7 @@ export async function addDevice({
     throw new NoHubInformationAvailableException('Failed to load data');
   }
   const url = `${nodeBaseUrlHttp()}/locations/${locationID ?? 'null'}/devices/`;
-  // PORT-GAP: log.i(url).
+  log.i(url);
   return new NetworkHelper(url).postSecureData({ body });
 }
 
@@ -240,7 +255,8 @@ export async function deleteDevice(id: number): Promise<void> {
     `${nodeBaseUrlHttp()}/devices/${id}/`,
   ).secureDelete();
   if (response.statusCode < 300) {
-    // PORT-GAP: log.i(response.statusCode); log.i('Hub Deleted').
+    log.i(response.statusCode);
+    log.i('Hub Deleted');
     return;
   }
   reportError(new NoHubInformationAvailableException('Error Code 5486f:'));
@@ -267,10 +283,11 @@ export async function updateDeviceData({
     `${nodeBaseUrlHttp()}/devices/${devid}/`,
   ).patchSecureData({ body });
   if (response.statusCode === 200) {
-    // PORT-GAP: log.i(body); log.i('successfully updated').
+    log.i(body);
+    log.i('successfully updated');
     return;
   }
-  // PORT-GAP: log.i(response.statusCode).
+  log.i(response.statusCode);
   reportError(new NoHubInformationAvailableException('Error Code 80ae9:'));
   throw new NoHubInformationAvailableException('Failed to load data');
 }
@@ -294,10 +311,11 @@ async function patchDeviceSwitch(
     `${nodeBaseUrlHttp()}/devices/${deviceId}/`,
   ).patchSecureData({ body: { [field]: String(shouldEnable) } });
   if (response.statusCode === 200) {
-    // PORT-GAP: log.i(response.body); log.i('successfully updated').
+    log.i(response.body);
+    log.i('successfully updated');
     return;
   }
-  // PORT-GAP: log.i(response.statusCode).
+  log.i(response.statusCode);
   reportError(new NoHubInformationAvailableException('Error Code 69f90:'));
   throw new NoHubInformationAvailableException('Failed to load data');
 }
@@ -337,10 +355,11 @@ export async function setOnboardSensor(
     body: { should_use_onboard_sensor: String(shouldEnable) },
   });
   if (response.statusCode === 200) {
-    // PORT-GAP: log.i(response.body); log.i('successfully updated').
+    log.i(response.body);
+    log.i('successfully updated');
     return;
   }
-  // PORT-GAP: log.i(response.statusCode).
+  log.i(response.statusCode);
   reportError(new NoHubInformationAvailableException('Error Code 41ef1:'));
   throw new NoHubInformationAvailableException('Failed to load data');
 }
@@ -367,7 +386,8 @@ export async function startFwUpdateAndGetFileSize({
   const response = await new NetworkHelper(
     `${nodeBaseUrlHttp()}/devices/${deviceId}/message/update_firmware/`,
   ).postSecureData({ body: { firmware: String(firmwareId) } });
-  // PORT-GAP: log.i(response.body).
+  // Flutter logs the body in each branch, before decoding it.
+  log.i(response.body);
   const decoded: unknown = JSON.parse(response.body);
   if (response.statusCode < 300) {
     const id = (decoded as Json).fw_update_id;
@@ -382,7 +402,7 @@ export async function startFwUpdateAndGetFileSize({
       ? (decoded as Json).non_field_errors
       : null;
   if (nonFieldErrors !== null && nonFieldErrors !== undefined) {
-    // PORT-GAP: log.i(nonFieldErrors).
+    log.i(nonFieldErrors);
     throw new FirmwareUpdateRejectedException(
       Array.isArray(nonFieldErrors)
         ? nonFieldErrors.map(String).join(' ')

@@ -44,7 +44,7 @@ import {
   isLocationServiceEnabled,
   requestPermission,
 } from '../../services/geolocator';
-import { reportError } from '../../services/reportError';
+import { reportUncaughtAsyncError } from '../../services/reportError';
 import { updateSensorData } from '../../services/requests/sensorRequests';
 import { GoToSpecificSensorScreenEvent } from '../../state/devices/devicesBloc';
 import { useReadDevicesBloc } from '../../state/devices/DevicesBlocContext';
@@ -57,6 +57,10 @@ import {
 } from '../../theme/colors';
 import { ambientTextStyle, merge, toRN } from '../../theme/typography';
 import { useLayoutWidth } from '../../utilities/layoutWidth';
+import { dartString } from '../../utilities/dartString';
+import { getLogger } from '../../utilities/logging';
+
+const _log = getLogger('edit_coordinates.dart');
 
 /**
  * formatCoordinate: the fraction cut to six digits. Text with no "." (a whole number, or nothing)
@@ -162,8 +166,8 @@ export function EditCoordinates({
     let position: { latitude: number; longitude: number };
     try {
       position = await getCurrentPosition();
-    } catch {
-      // PORT-GAP: _log.w("Could not read a position: $e").
+    } catch (e) {
+      _log.w(`Could not read a position: ${dartString(e)}`);
       reportLocationProblem(
         'Could not get a location fix. Move somewhere with a clearer view of the sky and try again, or type the coordinates in by hand.',
       );
@@ -223,7 +227,7 @@ export function EditCoordinates({
                     <View style={styles.gap25} />
                     <RoundedButton
                       onPressed={() => {
-                        getLocation().catch(reportError);
+                        getLocation().catch(reportUncaughtAsyncError);
                       }}
                       title="Detect Location"
                       buttonColor={kCartellBlue}
@@ -233,7 +237,7 @@ export function EditCoordinates({
                     />
                     <RoundedButton
                       onPressed={() => {
-                        updateCoordinates().catch(reportError);
+                        updateCoordinates().catch(reportUncaughtAsyncError);
                       }}
                       title="Submit"
                       buttonColor={kCartellYellow}

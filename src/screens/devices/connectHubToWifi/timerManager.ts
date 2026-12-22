@@ -2,6 +2,9 @@
 // running timers, by name, so any terminal path can stop them all.
 
 import type { DartTimer } from '../../../utilities/dartAsync';
+import { getLogger } from '../../../utilities/logging';
+
+const log = getLogger('connect_hub/events.dart');
 
 export type TimerEntry = { name: string; timer: DartTimer };
 
@@ -24,7 +27,7 @@ export class TimerManager {
     for (const entry of this.entries) {
       if (entry.timer.isActive) {
         entry.timer.cancel();
-        // PORT-GAP: log.i("Stopped timer ${entry.name}") (the developer log).
+        log.i(`Stopped timer ${entry.name}`);
       }
     }
   }

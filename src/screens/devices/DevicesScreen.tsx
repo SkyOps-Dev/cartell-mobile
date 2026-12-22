@@ -54,7 +54,7 @@ import { TimedPullToRefresh } from '../../components/TimedPullToRefresh';
 import type { Device } from '../../models/device';
 import { fullLogin } from '../../services/authManager/checkCreds';
 import { devicePersistor } from '../../services/data/persistors';
-import { reportError } from '../../services/reportError';
+import { reportUncaughtAsyncError } from '../../services/reportError';
 import {
   GoToAddAHubScreen,
   GoToSpecificDeviceEvent,
@@ -86,7 +86,7 @@ export function DevicesScreen({ devices }: { devices: Device[] }) {
   // Sentry (quirk Q53: after sign-in it can be the permission request still running).
   useEffect(() => {
     let mounted = true;
-    fullLogin(() => mounted).catch(reportError);
+    fullLogin(() => mounted).catch(reportUncaughtAsyncError);
     return () => {
       mounted = false;
     };

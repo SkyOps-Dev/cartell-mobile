@@ -34,7 +34,6 @@ import {
   Text,
   TextInput,
   TextStyle,
-  useWindowDimensions,
   View,
 } from 'react-native';
 
@@ -49,6 +48,7 @@ import {
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { ambientTextStyle, merge, toRN, M3 } from '../../theme/typography';
+import { useScalingFactor } from '../../utilities/scaling';
 import { MaterialPill } from '../buttons/MaterialPill';
 import { Icon } from '../icons/Icon';
 import { FontAwesomeIcons, IconData } from '../icons/iconData';
@@ -299,9 +299,9 @@ function AlertDialogRoute({
   alert: AlertDialogOptions;
 }) {
   const safe = useContext(SafeAreaInsetsContext);
-  const { fontScale } = useWindowDimensions();
-  // _scalePadding: lerp(1, 1/3, clamp(scale, 1, 2) − 1).
-  const scale = 1 + (1 / 3 - 1) * (Math.min(Math.max(fontScale, 1), 2) - 1);
+  // _scalePadding of textScaler.scale(14) / 14: lerp(1, 1/3, clamp(scale, 1, 2) − 1).
+  const textScale = useScalingFactor(14);
+  const scale = 1 + (1 / 3 - 1) * (Math.min(Math.max(textScale, 1), 2) - 1);
   return (
     <Animated.View
       style={[StyleSheet.absoluteFill, { opacity: entry.opacity }]}

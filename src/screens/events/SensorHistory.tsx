@@ -25,7 +25,10 @@ import type { Device } from '../../models/device';
 import type { Event, Results } from '../../models/event';
 import type { Sensor } from '../../models/sensor';
 import { allowAllOrientations } from '../../services/phoneRotationManager';
-import { reportError } from '../../services/reportError';
+import {
+  reportError,
+  reportUncaughtAsyncError,
+} from '../../services/reportError';
 import { setSensorEventData } from '../../services/requests/eventRequests';
 import { GoToSpecificSensorScreenEvent } from '../../state/devices/devicesBloc';
 import { useReadDevicesBloc } from '../../state/devices/DevicesBlocContext';
@@ -90,7 +93,7 @@ export function SensorHistory({
       setLoadMore(hasNext(page.next));
     } catch (error) {
       // Not caught in Flutter: the zone reports it.
-      reportError(error);
+      reportUncaughtAsyncError(error);
     }
   };
 

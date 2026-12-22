@@ -59,10 +59,10 @@ describe('DartDateTime.toString', () => {
     ).toBe('2026-11-23 09:05:07.123456Z');
   });
 
-  test('local time has no Z', () => {
+  test('local time has no Z, and zero microseconds are left out', () => {
     const date = new Date(2026, 0, 2, 3, 4, 5, 6);
     expect(new DartDateTime(date.getTime() * 1000, false).toString()).toBe(
-      '2026-01-02 03:04:05.006000',
+      '2026-01-02 03:04:05.006',
     );
   });
 });

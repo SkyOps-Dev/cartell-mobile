@@ -17,6 +17,31 @@ jest.mock('react-native-keychain', () => {
   };
 });
 
+// @sentry/react-native: its native side does not exist here. Each call is a spy, so a test can
+// check what was reported; withScope hands its callback a scope that records the same way.
+jest.mock('@sentry/react-native', () => {
+  const scope = {
+    setLevel: jest.fn(),
+    setContext: jest.fn(),
+    addEventProcessor: jest.fn(),
+  };
+  return {
+    __scope: scope,
+    init: jest.fn(),
+    wrap: jest.fn(component => component),
+    captureException: jest.fn(),
+    captureMessage: jest.fn(),
+    captureFeedback: jest.fn(),
+    addBreadcrumb: jest.fn(),
+    withScope: jest.fn(callback => callback(scope)),
+    breadcrumbsIntegration: jest.fn(() => ({ name: 'Breadcrumbs' })),
+    reactNativeTracingIntegration: jest.fn(() => ({
+      name: 'ReactNativeTracing',
+    })),
+    Mask: ({ children }) => children,
+  };
+});
+
 jest.mock('react-native-inappbrowser-reborn', () => ({
   InAppBrowser: {
     isAvailable: jest.fn(async () => true),
@@ -43,6 +68,7 @@ require('react-native').NativeModules.CartellPackageInfo = {
   fromPlatform: jest.fn(async () => ({
     version: '1.12.5',
     buildNumber: '193',
+    appName: 'Cartell',
   })),
 };
 
@@ -134,3 +160,8 @@ jest.mock('react-native-vision-camera-barcode-scanner', () => ({
   useBarcodeScannerOutput: require('./__tests__/helpers/visionCameraMock')
     .useBarcodeScannerOutput,
 }));
+
+// The app's log lines and debugPrint (src/utilities/logging.ts) print in debug builds, and Jest
+// runs as one: every request would print its response. They are silenced here; any other console
+// output stays.
+require('./src/utilities/logging').silenceLogForTesting();

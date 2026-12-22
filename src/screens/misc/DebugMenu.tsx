@@ -39,7 +39,11 @@ import {
   isTestBuild,
   setEnvironmentName,
 } from '../../config/environment';
-import { reportError } from '../../services/reportError';
+import { ReportedDartError } from '../../services/exceptions';
+import {
+  reportUncaughtAsyncError,
+  reportUncaughtFlutterError,
+} from '../../services/reportError';
 import { SecureStorage } from '../../services/secureStorage';
 import {
   kCartellBlack,
@@ -124,10 +128,17 @@ function Init({
           buttonTitleColor={kCartellBlack}
           buttonColor={kCartellYellow}
           iconColor={kCartellBlack}
-          // Flutter throws here and the error reaches Sentry with nothing on screen. A throw in
-          // React Native shows a full-screen error in debug builds, so the error is reported
-          // directly instead.
-          onPressed={() => reportError(new Error('This is a test exception'))}
+          // Flutter throws Exception('This is a test exception') here, and Sentry's FlutterError
+          // handler reports it with nothing on screen. A throw in React Native shows a full-screen
+          // error in debug builds, so it is reported as Sentry would have, without throwing.
+          onPressed={() => {
+            reportUncaughtFlutterError(
+              new ReportedDartError(
+                '_Exception',
+                'Exception: This is a test exception',
+              ),
+            );
+          }}
         />
       )}
       {__DEV__ && (
@@ -168,7 +179,7 @@ function saveModifications(
   config.shouldUseTLS = newShouldUseTLS;
   // After the switch, so it deletes the push token stored for the environment just switched to.
   // Not awaited, as in Flutter.
-  SecureStorage.deleteFCMToken().catch(reportError);
+  SecureStorage.deleteFCMToken().catch(reportUncaughtAsyncError);
 }
 
 function ModifyBaseUrl({ onDone }: { onDone: () => void }) {

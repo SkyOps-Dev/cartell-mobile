@@ -2,8 +2,8 @@
 // (spec 05, spec 14): a firmware file on offer, and one hub's update to it.
 //
 // Flutter parses the two latest firmwares through a PersistedJsonParser (start_services.dart).
-// PORT-GAP: DataPersistor<Firmware>. Nothing reads it; it only makes two parses of one id return
-// the same object.
+// DataPersistor<Firmware> is not ported: nothing reads it; it only makes two parses of one id
+// return the same object (accepted difference, the developer's decision 2026-12-17, PARITY_ISSUES P60).
 
 import { DartDateTime, parseDartDateTime } from '../utilities/dartDateTime';
 import { AbstractModel } from './abstractModel';
@@ -47,7 +47,7 @@ function firmwareFromJson(j: Json): Firmware {
   );
 }
 
-/** The Firmware parser (JsonParserErrorTracker; the cache is a PORT-GAP above). */
+/** The Firmware parser (JsonParserErrorTracker; without the cache, see above). */
 export function parseFirmware(json: Json): Firmware {
   return trackParse('Firmware', json, firmwareFromJson);
 }

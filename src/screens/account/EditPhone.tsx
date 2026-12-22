@@ -33,7 +33,10 @@ import {
   AccountInformationSetFailedException,
   NoAccountInformationFoundException,
 } from '../../services/exceptions';
-import { reportError } from '../../services/reportError';
+import {
+  reportError,
+  reportUncaughtAsyncError,
+} from '../../services/reportError';
 import { setUser, updateUserData } from '../../services/requests/userRequests';
 import { GoToAccountSettingsScreen } from '../../state/mainApp/mainAppBloc';
 import { useMainAppBloc } from '../../state/mainApp/MainAppBlocContext';
@@ -112,7 +115,7 @@ export function EditPhone(_props: { user: User }) {
             onPressed={() => {
               // Not awaited (Q6); a failure was an uncaught error in Flutter.
               updateUserData({ body: { phone_no: phoneNumber } }).catch(
-                reportError,
+                reportUncaughtAsyncError,
               );
               bloc.add(new GoToAccountSettingsScreen());
             }}

@@ -9,7 +9,8 @@
 // rename, coordinates and About, and the three Add Sensor steps). The hub's and the sensor's
 // event history. The Firmware screen and an update's progress.
 // The pairing wizard's state and GoToConnectHubBloc.
-// PORT-GAP: GoBackNDevicesStatesEvent (bloc/devices/events/go_back_n_states_event.dart).
+// GoBackNDevicesStatesEvent (bloc/devices/events/go_back_n_states_event.dart) is not ported:
+// Flutter registers its handler, but nothing ever adds the event (dead code, D11).
 
 import type { Device } from '../../models/device';
 import { Event } from '../../models/event';
@@ -42,6 +43,7 @@ import {
   stateTimestamp,
 } from '../genericBloc';
 import type { MainAppBloc } from '../mainApp/mainAppBloc';
+import { getLogger } from '../../utilities/logging';
 
 // --- states ------------------------------------------------------------------------------
 
@@ -54,8 +56,8 @@ export class IsLoadingDevicesScreenState extends DevicesState {
     super(false);
   }
 
-  get props() {
-    return [...super.props, this.timestamp];
+  get props(): unknown[] {
+    return [super.props, this.timestamp];
   }
 }
 
@@ -66,8 +68,8 @@ export class IsOnDevicesHomeScreenState extends DevicesState {
     super();
   }
 
-  get props() {
-    return [...super.props, this.timestamp, this.devices];
+  get props(): unknown[] {
+    return [super.props, this.timestamp, this.devices];
   }
 }
 
@@ -80,8 +82,8 @@ export class IsOnAddHubSuccessScreen extends DevicesState {
     super(false);
   }
 
-  get props() {
-    return [...super.props, this.device];
+  get props(): unknown[] {
+    return [super.props, this.device];
   }
 }
 
@@ -94,8 +96,8 @@ export class IsShowingADeviceState extends DevicesState {
     super(false);
   }
 
-  get props() {
-    return [...super.props, this.device, this.refresh];
+  get props(): unknown[] {
+    return [super.props, this.device, this.refresh];
   }
 }
 
@@ -105,8 +107,8 @@ export class IsConnectingHubState extends DevicesState {
     super();
   }
 
-  get props() {
-    return [...super.props, this.device];
+  get props(): unknown[] {
+    return [super.props, this.device];
   }
 }
 
@@ -116,8 +118,8 @@ export class IsOnEditDeviceScreen extends DevicesState {
     super(false);
   }
 
-  get props() {
-    return [...super.props, this.device];
+  get props(): unknown[] {
+    return [super.props, this.device];
   }
 }
 
@@ -130,8 +132,8 @@ export class IsOnAboutDeviceScreenState extends DevicesState {
     super();
   }
 
-  get props() {
-    return [...super.props, this.device, this.refresh];
+  get props(): unknown[] {
+    return [super.props, this.device, this.refresh];
   }
 }
 
@@ -144,8 +146,8 @@ export class IsOnDeviceSettingsScreen extends DevicesState {
     super(false);
   }
 
-  get props() {
-    return [...super.props, this.device, this.refresh];
+  get props(): unknown[] {
+    return [super.props, this.device, this.refresh];
   }
 }
 
@@ -161,8 +163,8 @@ export class IsOnSensorsScreenState extends DevicesState {
     super();
   }
 
-  get props() {
-    return [...super.props, this.device, this.refresh];
+  get props(): unknown[] {
+    return [super.props, this.device, this.refresh];
   }
 }
 
@@ -176,8 +178,8 @@ export class IsOnSpecificSensorScreenState extends DevicesState {
     super();
   }
 
-  get props() {
-    return [...super.props, this.device, this.sensor, this.refresh];
+  get props(): unknown[] {
+    return [super.props, this.device, this.sensor, this.refresh];
   }
 }
 
@@ -191,8 +193,8 @@ export class IsOnSpecificDeviceHistoryScreenState extends DevicesState {
     super();
   }
 
-  get props() {
-    return [...super.props, this.device, this.event, this.refresh];
+  get props(): unknown[] {
+    return [super.props, this.device, this.event, this.refresh];
   }
 }
 
@@ -207,8 +209,8 @@ export class IsOnSpecificSensorHistoryScreenState extends DevicesState {
     super();
   }
 
-  get props() {
-    return [...super.props, this.device, this.sensor, this.event, this.refresh];
+  get props(): unknown[] {
+    return [super.props, this.device, this.sensor, this.event, this.refresh];
   }
 }
 
@@ -218,8 +220,8 @@ export class IsEditingSensorCoordinatesState extends DevicesState {
     super(false);
   }
 
-  get props() {
-    return [...super.props, this.device, this.sensor];
+  get props(): unknown[] {
+    return [super.props, this.device, this.sensor];
   }
 }
 
@@ -233,8 +235,8 @@ export class IsOnSensorAboutScreenState extends DevicesState {
     super();
   }
 
-  get props() {
-    return [...super.props, this.device, this.sensor, this.refresh];
+  get props(): unknown[] {
+    return [super.props, this.device, this.sensor, this.refresh];
   }
 }
 
@@ -244,8 +246,8 @@ export class IsOnEditSensorScreenState extends DevicesState {
     super(false);
   }
 
-  get props() {
-    return [...super.props, this.device, this.sensor];
+  get props(): unknown[] {
+    return [super.props, this.device, this.sensor];
   }
 }
 
@@ -260,9 +262,9 @@ export class IsOnDeviceFirmwareUpdatesScreen extends DevicesState {
     super();
   }
 
-  get props() {
+  get props(): unknown[] {
     return [
-      ...super.props,
+      super.props,
       this.device,
       this.espUpdate,
       this.rfmUpdate,
@@ -281,8 +283,8 @@ export class IsUpdatingDeviceFirmwareState extends DevicesState {
     super();
   }
 
-  get props() {
-    return [...super.props, this.device, this.firmware, this.resumeUpdateId];
+  get props(): unknown[] {
+    return [super.props, this.device, this.firmware, this.resumeUpdateId];
   }
 }
 
@@ -292,8 +294,8 @@ export class IsAddingASensorName extends DevicesState {
     super(false);
   }
 
-  get props() {
-    return [...super.props, this.device];
+  get props(): unknown[] {
+    return [super.props, this.device];
   }
 }
 
@@ -303,8 +305,8 @@ export class IsRemovingCaseForAddSensor extends DevicesState {
     super(false);
   }
 
-  get props() {
-    return [...super.props, this.device, this.data];
+  get props(): unknown[] {
+    return [super.props, this.device, this.data];
   }
 }
 
@@ -314,8 +316,8 @@ export class IsOnSensorConnectScreen extends DevicesState {
     super(false);
   }
 
-  get props() {
-    return [...super.props, this.device, this.data];
+  get props(): unknown[] {
+    return [super.props, this.device, this.data];
   }
 }
 
@@ -324,6 +326,7 @@ export class IsOnSensorConnectScreen extends DevicesState {
 const MAX_RECOVERY_ATTEMPTS = 3;
 
 export class DevicesBloc extends GenericBloc<DevicesState> {
+  readonly mainLogger = getLogger('devices_bloc.dart');
   /** Consecutive failed recovery attempts; reset once a fetch succeeds. */
   recoveryAttempts = 0;
 
@@ -366,7 +369,9 @@ export class DevicesBloc extends GenericBloc<DevicesState> {
     // back here, so the attempts are counted and spaced 1, 2, 3 s apart.
     this.recoveryAttempts++;
     if (this.recoveryAttempts > MAX_RECOVERY_ATTEMPTS) {
-      // PORT-GAP: mainLogger.e("Giving up after 3 recovery attempts; leaving the screen as-is.").
+      this.mainLogger.e(
+        `Giving up after ${MAX_RECOVERY_ATTEMPTS} recovery attempts; leaving the screen as-is.`,
+      );
       return;
     }
     await new Promise<void>(resolve =>

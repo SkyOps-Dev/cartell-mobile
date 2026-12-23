@@ -4,7 +4,7 @@
 import type { DartTimer } from '../../../utilities/dartAsync';
 import { getLogger } from '../../../utilities/logging';
 
-const log = getLogger('connect_hub/events.dart');
+const log = getLogger('timerManager.ts');
 
 export type TimerEntry = { name: string; timer: DartTimer };
 

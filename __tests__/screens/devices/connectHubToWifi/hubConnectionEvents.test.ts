@@ -718,7 +718,8 @@ describe('ConnectHubToWifiEvent', () => {
     return bloc;
   }
 
-  test('no acknowledgement after four sends ends in dbd39a14-b708', async () => {
+  // Not Flutter's rule, which ends in dbd39a14-b708 here too (PARITY_ISSUES P63).
+  test('no acknowledgement after four sends asks the server', async () => {
     const bloc = await onHubNetwork();
     bloc.add(
       new ConnectHubToWifiEvent(
@@ -737,7 +738,21 @@ describe('ConnectHubToWifiEvent', () => {
     ]);
     expect(bloc.state).toBeInstanceOf(HubConnectingToWifiState);
 
-    await tick(4000);
+    await tick(4000 + 5000);
+    expect(bloc.state).toBeInstanceOf(CheckingIfHubConnectedToWifiState);
+  });
+
+  test('details that never leave the phone end in dbd39a14-b708', async () => {
+    const bloc = await onHubNetwork();
+    udpMock.failSendWith = 'ENETUNREACH';
+    bloc.add(
+      new ConnectHubToWifiEvent(
+        testWifiNetwork({ ssid: 'Home' }),
+        'MyWifiPass123',
+      ),
+    );
+
+    await tick(20_100);
     expect(bloc.state).toBeInstanceOf(ReestablishConnectionToServerState);
     await tick(5000);
     const state = bloc.state as AnErrorOccurredState;

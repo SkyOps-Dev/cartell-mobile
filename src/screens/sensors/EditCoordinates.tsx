@@ -60,7 +60,7 @@ import { useLayoutWidth } from '../../utilities/layoutWidth';
 import { dartString } from '../../utilities/dartString';
 import { getLogger } from '../../utilities/logging';
 
-const _log = getLogger('edit_coordinates.dart');
+const _log = getLogger('EditCoordinates.tsx');
 
 /**
  * formatCoordinate: the fraction cut to six digits. Text with no "." (a whole number, or nothing)

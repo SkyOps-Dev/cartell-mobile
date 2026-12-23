@@ -14,6 +14,7 @@ import type { ScanWifiNetworksReply } from '../../../udpCommands/commands';
 import type { UDPConnection } from '../../../udpCommands/udpConnection';
 import { ModeWatcherHelper } from '../../../utilities/modeWatcher';
 import type { HubRegistrationPoller } from './hubRegistrationPoller';
+import { pairingLog } from './pairingLog';
 import { BeginPairingHubState, HubConnectionState } from './states';
 import { TimerManager } from './timerManager';
 
@@ -69,6 +70,7 @@ export class HubConnectionBloc extends GenericBloc<HubConnectionState> {
   constructor(readonly device: Device) {
     const start = new BeginPairingHubState();
     super(start, start);
+    pairingLog.opened(device);
   }
 
   /**
@@ -80,6 +82,7 @@ export class HubConnectionBloc extends GenericBloc<HubConnectionState> {
   close(): void {
     this.activePoller?.cancel();
     this.activePoller = null;
+    pairingLog.end('the pairing screen was closed');
     ModeWatcherHelper.isPairingDevices = false;
     super.close();
   }

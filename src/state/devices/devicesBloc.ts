@@ -326,7 +326,7 @@ export class IsOnSensorConnectScreen extends DevicesState {
 const MAX_RECOVERY_ATTEMPTS = 3;
 
 export class DevicesBloc extends GenericBloc<DevicesState> {
-  readonly mainLogger = getLogger('devices_bloc.dart');
+  readonly mainLogger = getLogger('devicesBloc.ts');
   /** Consecutive failed recovery attempts; reset once a fetch succeeds. */
   recoveryAttempts = 0;
 

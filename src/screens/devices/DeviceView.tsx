@@ -91,7 +91,7 @@ import { formatDateAndTime } from '../../utilities/textFormatters';
 import { dartString } from '../../utilities/dartString';
 import { getLogger } from '../../utilities/logging';
 
-const log = getLogger('device_view.dart');
+const log = getLogger('DeviceView.tsx');
 
 type Props = {
   device: Device;

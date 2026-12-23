@@ -23,7 +23,7 @@ import { SecureStorage } from '../secureStorage';
 import { NetworkNameCheck } from './hubNetworkNameCheck';
 import { getLogger } from '../../utilities/logging';
 
-const log = getLogger('NetworkHelper');
+const log = getLogger('networkHelper.ts');
 
 const TIMEOUT_MS = 15000;
 

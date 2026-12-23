@@ -5,7 +5,7 @@ import { AuthRequestManager } from './requests/authRequests';
 import { ResultStatus } from './result';
 import { getLogger } from '../utilities/logging';
 
-const log = getLogger('start_services.dart');
+const log = getLogger('startServices.ts');
 
 let backgroundAuth: ReturnType<typeof setInterval> | null = null;
 

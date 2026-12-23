@@ -27,7 +27,7 @@ import { AuthRequestManager } from './authRequests';
 import { type HttpResponse, NetworkHelper } from './networkHelper';
 import { getLogger } from '../../utilities/logging';
 
-const log = getLogger('request.dart');
+const log = getLogger('deviceRequests.ts');
 
 /**
  * Has the hub registered a live connection yet? GET /devices/{id}/ (no auth() first: the requester

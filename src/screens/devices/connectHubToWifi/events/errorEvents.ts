@@ -13,6 +13,7 @@ import type {
   HubConnectionEvent,
 } from '../hubConnectionBloc';
 import { HubWifi } from '../hubWifi';
+import { pairingLog } from '../pairingLog';
 import { ReconnectOutcome } from '../serverReachability';
 import {
   AnErrorOccurredState,
@@ -55,6 +56,8 @@ export class ErrorOccurredEvent implements HubConnectionEvent {
       return;
     }
     bloc.teardownInFlight = true;
+    const headline = this.errorMessage.replace(/\s+/g, ' ');
+    pairingLog.line('ERROR', `❌ ${this.errorCode}: ${headline}`);
     try {
       emit(new ReestablishConnectionToServerState());
 
@@ -88,6 +91,8 @@ export class ErrorOccurredEvent implements HubConnectionEvent {
       const outcome = await awaitServerReachable({
         isCancelled: () => emit.isDone || bloc.abandonRequested,
       });
+      pairingLog.line('NET', `server after leaving the hub: ${outcome}`);
+      pairingLog.end(`FAILED ${this.errorCode}`);
       // Only a closed window is a reconnect failure; a cancel goes on to the error.
       if (outcome === ReconnectOutcome.windowClosed) {
         if (emit.isDone) {
@@ -142,6 +147,7 @@ export class ReestablishConnectionToServerEvent implements HubConnectionEvent {
       const outcome = await awaitServerReachable({
         isCancelled: () => supersededBy(bloc, emit) || bloc.abandonRequested,
       });
+      pairingLog.line('NET', `server after "Try Reconnecting": ${outcome}`);
       if (outcome === ReconnectOutcome.cancelled) {
         return;
       }

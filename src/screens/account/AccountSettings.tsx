@@ -92,7 +92,7 @@ import { ValueNotifier } from '../../utilities/valueNotifier';
 import { dartString } from '../../utilities/dartString';
 import { getLogger } from '../../utilities/logging';
 
-const _log = getLogger('account_settings.dart');
+const _log = getLogger('AccountSettings.tsx');
 
 type Props = { user: User; profile: Profile };
 

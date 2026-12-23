@@ -13,7 +13,7 @@ import { getLogger } from '../utilities/logging';
 import { isDartWhitespace } from '../utilities/textFormatters';
 import type { AbstractModel } from './abstractModel';
 
-const log = getLogger('models.dart');
+const log = getLogger('jsonParser.ts');
 
 export type Json = Record<string, unknown>;
 

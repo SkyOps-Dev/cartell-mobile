@@ -21,7 +21,7 @@ import { Result } from '../result';
 import { getDeviceName, getPlatform } from '../../utilities/deviceInfo';
 import { getLogger } from '../../utilities/logging';
 
-const log = getLogger('check_creds.dart');
+const log = getLogger('checkCreds.ts');
 
 /**
  * Sends the stored push token with the phone's name and platform. No stored token: nothing is

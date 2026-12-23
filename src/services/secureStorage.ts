@@ -8,6 +8,9 @@
 import * as Keychain from 'react-native-keychain';
 
 import { getEnvironmentName } from '../config/environment';
+import { getLogger } from '../utilities/logging';
+
+const log = getLogger('secureStorage.ts');
 
 const key = (suffix: string) => `${getEnvironmentName()}_${suffix}`;
 const keys = {
@@ -21,8 +24,35 @@ const keys = {
   fcmToken: () => key('fcmToken'),
 };
 
+/** react-native-keychain's code (Android) for a value its key cannot decrypt or encrypt. */
+const CRYPTO_FAILED = 'E_CRYPTO_FAILED';
+
+/**
+ * Runs `operation` on one stored value. If the value can no longer be decrypted, it is deleted
+ * and the operation runs once more, so it counts as never stored. Android makes such values: its
+ * backup restores the app's data on a reinstall, but not the keys, which went with the old
+ * install. flutter_secure_storage does the same (resetOnError). Any other error is thrown.
+ */
+async function resettingUnreadable<T>(
+  name: string,
+  operation: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await operation();
+  } catch (error) {
+    if ((error as { code?: unknown } | null)?.code !== CRYPTO_FAILED) {
+      throw error;
+    }
+    log.w(`${name} could not be decrypted; deleting it`);
+    await remove(name);
+    return operation();
+  }
+}
+
 async function read(name: string): Promise<string | null> {
-  const entry = await Keychain.getGenericPassword({ service: name });
+  const entry = await resettingUnreadable(name, () =>
+    Keychain.getGenericPassword({ service: name }),
+  );
   return entry ? entry.password : null;
 }
 
@@ -35,7 +65,9 @@ async function write(
     await remove(name);
     return;
   }
-  await Keychain.setGenericPassword(name, value, { service: name });
+  await resettingUnreadable(name, () =>
+    Keychain.setGenericPassword(name, value, { service: name }),
+  );
 }
 
 async function remove(name: string): Promise<void> {

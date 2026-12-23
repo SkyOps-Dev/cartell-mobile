@@ -10,6 +10,8 @@
 // - disconnect: removes the hotspot configuration of the network the phone is on, if any.
 // - isConnected / isEnabled: whether the phone has a current Wi-Fi network (isEnabled answers nil
 //   rather than false, which the JS side reads as false, as Dart does).
+// Not from the plugin: in debug builds, the system's own error for a failed join goes to JS as a
+// CartellPairingLog event, which src/screens/devices/connectHubToWifi/pairingLog.ts prints.
 // The app's minimum is iOS 15.5, so the plugin's pre-iOS 14 branches are left out. The Android side
 // is android/.../WifiIotModule.kt; both are called through src/services/wifiIot.ts.
 
@@ -17,6 +19,7 @@
 #import <NetworkExtension/NetworkExtension.h>
 #import <React/RCTBridgeModule.h>
 
+#include <arpa/inet.h>
 #include <ifaddrs.h>
 #include <net/if.h>
 #include <netinet/in.h>
@@ -29,6 +32,18 @@
 @implementation CartellWifiIot
 
 RCT_EXPORT_MODULE(CartellWifiIot)
+
+@synthesize callableJSModules = _callableJSModules;
+
+// A line for the pairing log. Debug builds only.
+- (void)logPairing:(NSString *)tag message:(NSString *)message
+{
+#if DEBUG
+  [_callableJSModules invokeModule:@"RCTDeviceEventEmitter"
+                            method:@"emit"
+                          withArgs:@[ @"CartellPairingLog", @{@"tag" : tag, @"message" : message} ]];
+#endif
+}
 
 + (BOOL)requiresMainQueueSetup
 {
@@ -110,6 +125,10 @@ RCT_EXPORT_METHOD(connect
   [[NEHotspotConfigurationManager sharedManager]
       applyConfiguration:configuration
        completionHandler:^(NSError *_Nullable error) {
+         if (error != nil) {
+           [self logPairing:@"JOIN"
+                    message:[NSString stringWithFormat:@"iOS's answer: %@", error.localizedDescription]];
+         }
          FetchCurrentSSID(^(NSString *_Nullable connectedSSID) {
            if (error != nil) {
              resolve(@([error.localizedDescription isEqualToString:@"already associated."]));
@@ -131,6 +150,30 @@ RCT_EXPORT_METHOD(forceWifiUsage
     TriggerLocalNetworkPrivacyAlert();
   }
   resolve(@YES);
+}
+
+// Not from the plugin: the phone's own IPv4 address on Wi-Fi (en0). iOS ties no traffic to a
+// network, so "tied" is always null. Only the pairing log asks, in debug builds.
+RCT_EXPORT_METHOD(wifiAddresses
+                  : (RCTPromiseResolveBlock)resolve reject
+                  : (__unused RCTPromiseRejectBlock)reject)
+{
+  NSMutableArray<NSString *> *connected = [NSMutableArray new];
+  struct ifaddrs *addrList = NULL;
+  if (getifaddrs(&addrList) == 0) {
+    for (struct ifaddrs *i = addrList; i != NULL; i = i->ifa_next) {
+      if (i->ifa_addr == NULL || i->ifa_addr->sa_family != AF_INET || strcmp(i->ifa_name, "en0") != 0) {
+        continue;
+      }
+      char text[INET_ADDRSTRLEN];
+      struct sockaddr_in *address = (struct sockaddr_in *)i->ifa_addr;
+      if (inet_ntop(AF_INET, &address->sin_addr, text, sizeof(text)) != NULL) {
+        [connected addObject:@(text)];
+      }
+    }
+    freeifaddrs(addrList);
+  }
+  resolve(@{@"connected" : connected, @"tied" : [NSNull null]});
 }
 
 RCT_EXPORT_METHOD(isEnabled

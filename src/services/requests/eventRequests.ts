@@ -16,7 +16,7 @@ import { AuthRequestManager } from './authRequests';
 import { NetworkHelper } from './networkHelper';
 import { getLogger } from '../../utilities/logging';
 
-const log = getLogger('request.dart');
+const log = getLogger('eventRequests.ts');
 
 /** A `next` link with its scheme set to the app's (http: ↔ https:). */
 function withAppScheme(url: string): string {

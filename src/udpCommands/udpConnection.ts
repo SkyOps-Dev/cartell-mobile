@@ -27,7 +27,7 @@ import { getUdpCommand } from './udpCommandRouting';
 import { dartString } from '../utilities/dartString';
 import { getLogger } from '../utilities/logging';
 
-const log = getLogger('UDPConnection');
+const log = getLogger('udpConnection.ts');
 
 type UdpSocket = ReturnType<typeof dgram.createSocket>;
 

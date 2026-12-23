@@ -25,7 +25,7 @@ import { SecureStorage } from '../services/secureStorage';
 import { dartString } from './dartString';
 import { getLogger } from './logging';
 
-const log = getLogger('main');
+const log = getLogger('notifications.ts');
 
 export function initFirebase(): void {
   const messaging = getMessaging();

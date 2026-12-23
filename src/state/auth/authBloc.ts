@@ -195,7 +195,7 @@ export class IsOnDevicesScreenState extends AuthState {
 // --- bloc --------------------------------------------------------------------------------
 
 export class AuthBloc extends GenericBloc<AuthState> {
-  readonly authLogger = getLogger('auth_bloc.dart');
+  readonly authLogger = getLogger('authBloc.ts');
   manager = new AuthRequestManager();
   /** The signed-in shell's state machine, made on each successful sign-in. */
   subBloc: MainAppBloc | null = null;

@@ -26,7 +26,7 @@ import {
 import { dartString } from '../../utilities/dartString';
 import { debugPrint, getLogger } from '../../utilities/logging';
 
-const log = getLogger('request.dart');
+const log = getLogger('authRequests.ts');
 
 /** The side effects the session check performs, behind an interface so it can be tested. */
 export interface AuthGateway {

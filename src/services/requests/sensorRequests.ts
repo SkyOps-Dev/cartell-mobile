@@ -14,7 +14,7 @@ import { AuthRequestManager } from './authRequests';
 import { NetworkHelper } from './networkHelper';
 import { getLogger } from '../../utilities/logging';
 
-const log = getLogger('request.dart');
+const log = getLogger('sensorRequests.ts');
 
 /**
  * setSensors: auth() (11ebc on failure, which throws) → GET /devices/{id}/sensors, without the

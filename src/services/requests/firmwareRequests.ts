@@ -22,7 +22,7 @@ import { AuthRequestManager } from './authRequests';
 import { NetworkHelper } from './networkHelper';
 import { getLogger } from '../../utilities/logging';
 
-const log = getLogger('request.dart');
+const log = getLogger('firmwareRequests.ts');
 
 /** auth(); on failure 2a380 is reported and UpdateTokenFailedException thrown. */
 async function authOrThrow(): Promise<void> {

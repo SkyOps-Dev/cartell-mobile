@@ -15,10 +15,12 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
+import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
+import java.net.Inet4Address
 
 // Port of wifi_iot 0.3.19+2's Android plugin (com/alternadom/wifiiot/WifiIotPlugin.java) for the
 // calls hub pairing makes: connect, forceWifiUsage, disconnect, isConnected, isEnabled and
@@ -28,6 +30,9 @@ import com.facebook.react.bridge.ReactMethod
 // join. connect's suggestion branch (withInternet), BSSID and hidden-network options are never
 // used by the app. The plugin's state is kept as it keeps it: the joined network, which
 // forceWifiUsage binds the app to, and the request callback, which disconnect releases.
+// Not from the plugin: in debug builds, what only this side can see (which network traffic is tied
+// to, the hub's network lost, Android's reason for a failed join) goes to JS as CartellPairingLog
+// events, which src/screens/devices/connectHubToWifi/pairingLog.ts prints. They change nothing here.
 // Called through src/services/wifiIot.ts; the iOS side is ios/Cartell/WifiIotModule.m.
 class WifiIotModule(reactContext: ReactApplicationContext) :
     ReactContextBaseJavaModule(reactContext) {
@@ -37,6 +42,7 @@ class WifiIotModule(reactContext: ReactApplicationContext) :
   private var joinedNetwork: Network? = null
   private var networkCallback: ConnectivityManager.NetworkCallback? = null
   private val ssidsToBeRemovedOnExit = mutableListOf<String>()
+  private var stopLoggingJoinFailures: (() -> Unit)? = null
 
   override fun getName(): String = "CartellWifiIot"
 
@@ -45,10 +51,84 @@ class WifiIotModule(reactContext: ReactApplicationContext) :
         reactApplicationContext.getSystemService(Context.CONNECTIVITY_SERVICE)
             as ConnectivityManager
 
+  /** A line for the pairing log. Debug builds only. */
+  private fun logPairing(tag: String, message: String) {
+    if (BuildConfig.DEBUG && reactApplicationContext.hasActiveReactInstance()) {
+      val line = Arguments.createMap()
+      line.putString("tag", tag)
+      line.putString("message", message)
+      reactApplicationContext.emitDeviceEvent("CartellPairingLog", line)
+    }
+  }
+
+  /** Logs Android's own reason when a join fails, which it gives from Android 14. Debug only. */
+  private fun logJoinFailures() {
+    if (!BuildConfig.DEBUG || Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+      return
+    }
+    stopLoggingJoinFailures?.invoke()
+    stopLoggingJoinFailures = null
+    val listener =
+        WifiManager.LocalOnlyConnectionFailureListener { _, reason ->
+          logPairing("JOIN", "⚠️ Android's reason: ${joinFailureReason(reason)}")
+        }
+    try {
+      wifiManager.addLocalOnlyConnectionFailureListener(
+          reactApplicationContext.mainExecutor, listener)
+      stopLoggingJoinFailures = {
+        wifiManager.removeLocalOnlyConnectionFailureListener(listener)
+      }
+    } catch (error: RuntimeException) {
+      // The log must never be what stops a pairing.
+      logPairing("JOIN", "Android's failure reasons are not available: $error")
+    }
+  }
+
+  // Not from the plugin: the phone's own IPv4 address on every Wi-Fi network it is connected to, and
+  // on the network the app's traffic is tied to (null when it is tied to none). Only the pairing
+  // log asks, in debug builds; it reads and changes nothing.
+  @Suppress("DEPRECATION")
+  @ReactMethod
+  fun wifiAddresses(promise: Promise) {
+    val manager = connectivityManager
+    val connected = Arguments.createArray()
+    for (network in manager.allNetworks) {
+      val capabilities = manager.getNetworkCapabilities(network)
+      if (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) {
+        ipv4AddressOn(network)?.let { connected.pushString(it) }
+      }
+    }
+    val result = Arguments.createMap()
+    result.putArray("connected", connected)
+    result.putString("tied", manager.boundNetworkForProcess?.let { ipv4AddressOn(it) })
+    promise.resolve(result)
+  }
+
+  private fun ipv4AddressOn(network: Network): String? =
+      connectivityManager
+          .getLinkProperties(network)
+          ?.linkAddresses
+          ?.map { it.address }
+          ?.firstOrNull { it is Inet4Address }
+          ?.hostAddress
+
+  private fun joinFailureReason(reason: Int): String =
+      when (reason) {
+        1 -> "could not associate with the network"
+        2 -> "authentication failed"
+        3 -> "no IP address from the network"
+        4 -> "network not found"
+        5 -> "the network did not respond"
+        6 -> "the user refused"
+        else -> "unknown ($reason)"
+      }
+
   // The plugin's cleanup() when its engine detaches: saved networks joined "once" before
   // Android 10 are removed again. It leaves the network request alone, as here.
   @Suppress("DEPRECATION")
   override fun invalidate() {
+    stopLoggingJoinFailures?.invoke()
+    stopLoggingJoinFailures = null
     if (ssidsToBeRemovedOnExit.isNotEmpty()) {
       val configured = wifiManager.configuredNetworks ?: emptyList()
       for (ssid in ssidsToBeRemovedOnExit) {
@@ -162,12 +242,14 @@ class WifiIotModule(reactContext: ReactApplicationContext) :
 
           override fun onLost(network: Network) {
             super.onLost(network)
+            logPairing("JOIN", "⚠️ the hub's Wi-Fi was LOST")
             if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q) {
               manager.unregisterNetworkCallback(this)
             }
           }
         }
     networkCallback = callback
+    logJoinFailures()
     manager.requestNetwork(networkRequest, callback, handler, timeoutInSeconds * 1000)
   }
 
@@ -291,9 +373,13 @@ class WifiIotModule(reactContext: ReactApplicationContext) :
     }
     val joined = joinedNetwork
     if (joined != null) {
+      logPairing("BIND", "tying traffic to the hub's Wi-Fi")
       promise.resolve(manager.bindProcessToNetwork(joined))
       return
     }
+    logPairing(
+        "BIND",
+        "⚠️ hub not joined: asking Android for any Wi-Fi instead (waits for as long as there is none)")
     val request =
         NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build()
     manager.requestNetwork(
@@ -302,6 +388,8 @@ class WifiIotModule(reactContext: ReactApplicationContext) :
           override fun onAvailable(network: Network) {
             super.onAvailable(network)
             manager.unregisterNetworkCallback(this)
+            logPairing(
+                "BIND", "⚠️ Android gave another Wi-Fi, not the one asked for (usually home Wi-Fi)")
             val result = manager.bindProcessToNetwork(network)
             Handler(Looper.getMainLooper()).post { promise.resolve(result) }
           }

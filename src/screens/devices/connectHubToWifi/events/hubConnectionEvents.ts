@@ -5,7 +5,7 @@
 // One mechanism differs: dart:io's send throws a SocketException at once, react-native-udp's
 // reports it a moment later, so failed sends are counted as their rejections arrive.
 
-import { nodeBaseUrlWs } from '../../../../config/environment';
+import { config, nodeBaseUrlWs } from '../../../../config/environment';
 import { SocketException } from '../../../../services/exceptions';
 import { ImmediateTimer } from '../../../../services/immediateTimer';
 import {
@@ -18,6 +18,7 @@ import type { Emitter } from '../../../../state/genericBloc';
 import {
   AbstractUdpCommand,
   GetFWVersion,
+  GetFWVersionReply,
   ReadWebsocketUri,
   SaveWebsocketUri,
   ScanWifiNetworks,
@@ -46,6 +47,7 @@ import {
   UnknownVerificationMessage,
   ValidatingConnectionStep,
 } from '../pairingErrorCodes';
+import { pairingLog } from '../pairingLog';
 import {
   ConnectedToHubState,
   ConnectingToHubState,
@@ -55,9 +57,9 @@ import {
 import { ErrorOccurredEvent } from './errorEvents';
 import { NetworkDiscoveredEvent } from './wifiNetworkEvents';
 import { dartString } from '../../../../utilities/dartString';
-import { getLogger } from '../../../../utilities/logging';
+import { getLogger, isDebugLogOn } from '../../../../utilities/logging';
 
-const log = getLogger('connect_hub/events.dart');
+const log = getLogger('hubConnectionEvents.ts');
 
 export { ValidatingConnectionStep };
 
@@ -70,6 +72,7 @@ type Emit = Emitter<HubConnectionState>;
  */
 export class StartConnectionEvent implements HubConnectionEvent {
   async handleEvent(bloc: HubConnectionBloc, emit: Emit) {
+    pairingLog.start(bloc.device);
     emit(new ConnectingToHubState());
     // Off its own network the phone cannot reach the server, so maintenance checks are paused.
     ModeWatcherHelper.isPairingDevices = true;
@@ -86,7 +89,9 @@ export class StartConnectionEvent implements HubConnectionEvent {
 
     try {
       bloc.hubSocket = await UDPConnection.getInstance();
+      pairingLog.line('SOCKET', `✅ open on ${config.hubReplyPort}`);
     } catch (error) {
+      pairingLog.line('SOCKET', `❌ not opened: ${dartString(error)}`);
       // A cancel during the bind lands here too: that is the flow ending as asked.
       if (!stillConnecting(bloc)) {
         return;
@@ -149,6 +154,10 @@ export class FinishedConnectingEvent
     }
 
     this.hubSocket.addListener(this);
+    pairingLog.line(
+      'VERIFY',
+      `asking ${config.hubAddress} for its firmware version (up to ${totalValidationMessages} times)`,
+    );
     this.timer = new ImmediateTimer({
       durationMs: Math.trunc(1000 / validationMessagesPerSecond),
       callback: timer => this.sendMessage(timer),
@@ -189,6 +198,12 @@ export class FinishedConnectingEvent
       this.hubSocket.removeListener(this);
       return;
     }
+    if (this.numMessagesSent % 10 === 0) {
+      pairingLog.line(
+        'VERIFY',
+        `ask ${this.numMessagesSent}: ${this.numRepliesReceived} replies, ${this.numSocketExceptions} failed sends so far`,
+      );
+    }
     let sent: Promise<void>;
     if (this.currentStep === ValidatingConnectionStep.GettingFw) {
       sent = this.hubSocket.send(GetFWVersion.generate());
@@ -217,6 +232,9 @@ export class FinishedConnectingEvent
       return;
     }
     this.numSocketExceptions++;
+    if (this.numSocketExceptions === 1) {
+      pairingLog.line('VERIFY', `⚠️ a send failed: ${dartString(error)}`);
+    }
     const aReasonableNumberOfTries = 6; // totally arbitrary
     const hasFailedEverySingleMessageSoFar =
       this.numMessagesSent > aReasonableNumberOfTries &&
@@ -269,13 +287,25 @@ export class FinishedConnectingEvent
       return;
     }
     if (outcome instanceof SucceedVerification) {
+      if (message instanceof GetFWVersionReply) {
+        pairingLog.line(
+          'VERIFY',
+          `✅ hub answered after ${this.numMessagesSent} asks, firmware ${message.version}`,
+        );
+      }
       if (outcome.writeWebsocketUri) {
         // The only place a release build tells the hub which server to use; it takes effect in
         // this same pairing (the hub reboots on joining the network). Twice more, spaced, because
         // this link drops datagrams and the write has no acknowledgement.
-        this.sendWebsocketUri();
+        this.sendWebsocketUri(1);
         for (let attempt = 1; attempt <= 2; attempt++) {
-          setTimeout(() => this.sendWebsocketUri(), 120 * attempt);
+          setTimeout(() => this.sendWebsocketUri(attempt + 1), 120 * attempt);
+        }
+        if (isDebugLogOn()) {
+          setTimeout(
+            () => pairingLog.confirmSavedServerAddress(this.hubSocket),
+            120 * 3,
+          );
         }
       }
       this.succeed();
@@ -286,6 +316,10 @@ export class FinishedConnectingEvent
       return;
     }
     if (outcome instanceof UnknownVerificationMessage) {
+      pairingLog.line(
+        'VERIFY',
+        `❌ unexpected message ${message.messageType} from the hub`,
+      );
       this.bloc.add(
         new ErrorOccurredEvent({
           errorCode: PairingErrorCodes.unknownMessage,
@@ -299,9 +333,11 @@ export class FinishedConnectingEvent
   }
 
   /** Best effort: a failed write never fails pairing. */
-  private sendWebsocketUri(): void {
+  private sendWebsocketUri(copy: number): void {
     try {
-      this.hubSocket.send(SaveWebsocketUri.generate()).catch(error => {
+      const sending = this.hubSocket.send(SaveWebsocketUri.generate());
+      pairingLog.sent('SERVER', sending, `address, copy ${copy}/3,`);
+      sending.catch(error => {
         log.i(
           `Could not write the websocket URI; pairing anyway. ${dartString(
             error,
@@ -346,13 +382,17 @@ export class VerifiedConnectionEvent
 
   async handleEvent(bloc: HubConnectionBloc, emit: Emit) {
     this.bloc = bloc;
+    pairingLog.step(5);
+    let request = 0;
     const hubSocket = bloc.hubSocket as UDPConnection;
     hubSocket.addListener(this);
     emit(new ConnectedToHubState());
     await futureDelayed(100);
     do {
       // A failed send ends the loop, as dart:io's throw does.
-      await hubSocket.send(ScanWifiNetworks.generate());
+      const sending = hubSocket.send(ScanWifiNetworks.generate());
+      pairingLog.sent('SCAN', sending, `request #${++request}`);
+      await sending;
       await futureDelayed(10_000);
     } while (bloc.wifiNetworks.size === 0);
   }

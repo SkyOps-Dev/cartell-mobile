@@ -15,7 +15,7 @@ import { ModeWatcherHelper } from '../../utilities/modeWatcher';
 import { dartString } from '../../utilities/dartString';
 import { getLogger } from '../../utilities/logging';
 
-const log = getLogger('hub_network_name_check.dart');
+const log = getLogger('hubNetworkNameCheck.ts');
 
 const HUB_NETWORK = /Cartell Hub ([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})/;
 

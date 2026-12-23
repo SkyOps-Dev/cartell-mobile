@@ -11,6 +11,7 @@ import type {
   HubConnectionBloc,
   HubConnectionEvent,
 } from '../hubConnectionBloc';
+import { pairingLog } from '../pairingLog';
 import {
   ConnectedToHubState,
   HubConnectionState,
@@ -24,7 +25,14 @@ export class NetworkDiscoveredEvent implements HubConnectionEvent {
   constructor(readonly message: ScanWifiNetworksReply) {}
 
   async handleEvent(bloc: HubConnectionBloc, emit: Emit) {
+    const isNew = !bloc.wifiNetworks.has(this.message.ssid);
     bloc.wifiNetworks.set(this.message.ssid, this.message);
+    if (isNew) {
+      pairingLog.line(
+        'SCAN',
+        `found "${this.message.ssid}" ${this.message.rssi} dBm (${bloc.wifiNetworks.size} so far)`,
+      );
+    }
     if (bloc.state instanceof ConnectedToHubState) {
       emit(new ConnectedToHubState());
     }
@@ -38,7 +46,11 @@ export class RefreshHubWifiNetworksEvent implements HubConnectionEvent {
     // A new scan from an empty list leaves the map empty before and after; this tells them apart.
     bloc.scanGeneration += 1;
     // A failed send stops here, before the redraw, as dart:io's throw does.
-    await (bloc.hubSocket as UDPConnection).send(ScanWifiNetworks.generate());
+    const sending = (bloc.hubSocket as UDPConnection).send(
+      ScanWifiNetworks.generate(),
+    );
+    pairingLog.sent('SCAN', sending, 'Refresh: list cleared, new request');
+    await sending;
     emit(new ConnectedToHubState());
   }
 }

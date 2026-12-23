@@ -20,7 +20,7 @@ import { AuthRequestManager } from './authRequests';
 import { HttpResponse, NetworkHelper } from './networkHelper';
 import { getLogger } from '../../utilities/logging';
 
-const log = getLogger('request.dart');
+const log = getLogger('userRequests.ts');
 
 /** auth() fails → report `code` and throw `exception` with `message`. */
 async function requireSession(

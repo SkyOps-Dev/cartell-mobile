@@ -9,6 +9,14 @@ import { NativeModules, Platform } from 'react-native';
 
 export type NetworkSecurity = 'WPA' | 'WEP' | 'NONE';
 
+/** The phone's own IPv4 addresses on Wi-Fi. */
+export type WifiAddresses = {
+  /** One per Wi-Fi network the phone is connected to. */
+  connected: string[];
+  /** On the network the app's traffic is tied to; null when tied to none (always, on iOS). */
+  tied: string | null;
+};
+
 type WifiIotNative = {
   isEnabled(): Promise<boolean | null>;
   setEnabled(state: boolean, shouldOpenSettings: boolean): Promise<null>;
@@ -22,6 +30,7 @@ type WifiIotNative = {
   forceWifiUsage(useWifi: boolean): Promise<boolean | null>;
   isConnected(): Promise<boolean | null>;
   disconnect(): Promise<boolean | null>;
+  wifiAddresses(): Promise<WifiAddresses>;
 };
 
 /** NativeModules.CartellWifiIot, or undefined (Dart's MissingPluginException). */
@@ -86,6 +95,11 @@ export const WiFiForIoTPlugin = {
   /** Whether the phone holds any Wi-Fi connection, internet or not. */
   async isConnected(): Promise<boolean> {
     return (await native()?.isConnected()) ?? false;
+  },
+
+  /** Not from the plugin: for the pairing log (pairingLog.ts), debug builds only. */
+  async wifiAddresses(): Promise<WifiAddresses> {
+    return (await native()?.wifiAddresses()) ?? { connected: [], tied: null };
   },
 
   /** Leaves the joined network; true if there was one to leave. */

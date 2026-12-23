@@ -10,6 +10,7 @@ import {
   AccessPointProbeResult,
   HubBackInAccessPointMode,
   HubNotOnAccessPoint,
+  ProbeInconclusive,
 } from './hubAccessPointProbe';
 import {
   classifyProbeFailure,
@@ -25,6 +26,18 @@ import {
   SettleSucceeded,
   WaitingReason,
 } from './hubRegistrationCheck';
+import { pairingLog } from './pairingLog';
+import { dartString } from '../../../utilities/dartString';
+
+/** One check's answer, for the pairing log. */
+function describeCheck(result: HubRegistrationCheck): string {
+  if (result instanceof HubRegistered) {
+    return '✅ hub connected';
+  }
+  return result instanceof HubCheckUnavailable
+    ? `no answer about the hub (${result.reason})`
+    : 'server reached, hub not connected yet';
+}
 
 /** Everything the poller needs to run the access-point probe and report it, as one piece. */
 export type AccessPointProbeWiring = {
@@ -134,6 +147,7 @@ export class HubRegistrationPoller {
 
       this.checks++;
       this.record(result);
+      pairingLog.line('POLL', `#${this.checks} ${describeCheck(result)}`);
 
       if (
         result instanceof HubCheckUnavailable &&
@@ -166,10 +180,15 @@ export class HubRegistrationPoller {
       if (decision instanceof RunAccessPointProbe && this.accessPointProbe) {
         // Awaited inline, like every step: nothing overlaps.
         this.accessPointProbed = true;
+        pairingLog.line(
+          'PROBE',
+          'still not connected: looking for the hub on its own Wi-Fi',
+        );
         this.onWaiting(WaitingReason.checkingHub, {
           showLightReadings: this.hubSilentOnAccessPoint,
         });
         const found = await this.accessPointProbe.probe();
+        pairingLog.line('PROBE', describeProbe(found));
         if (this.cancelled) {
           return;
         }
@@ -214,6 +233,18 @@ export class HubRegistrationPoller {
       );
     }
   }
+}
+
+/** The access-point probe's answer, for the pairing log. */
+function describeProbe(found: AccessPointProbeResult): string {
+  if (found instanceof HubBackInAccessPointMode) {
+    return '❌ hub answered on its own Wi-Fi: it did not join the router (wrong password, range or the router)';
+  }
+  return found instanceof HubNotOnAccessPoint
+    ? 'no answer there: the hub is probably on the router, or off'
+    : `⚠️ the check itself failed: ${dartString(
+        (found as ProbeInconclusive).reason,
+      )}`;
 }
 
 /** After an inconclusive probe: whatever the last real check said. */

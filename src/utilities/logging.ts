@@ -1,9 +1,10 @@
 // Port of frontend/lib/utilities/logging.dart (logger 2.7.0), with constants.dart's LOG_LEVEL and
 // SHOULD_LOG, and of Flutter's debugPrint as this app's Sentry set-up changes it.
 //
-// Each file names its logger, as Flutter's do: `const log = getLogger('request.dart')`. A line
-// reads "12/16/2026 19:05:21.123 - request.dart - INFO - <message>", the message as Dart's
-// toString() prints it (dartString.ts), the time in the phone's time zone.
+// Each file names its logger after itself: `const log = getLogger('authRequests.ts')`. (Not Flutter's
+// names, such as request.dart: the developer's choice, 2026-12-23, so a line leads to the file that
+// wrote it.) A line reads "12/16/2026 19:05:21.123 - authRequests.ts - INFO - <message>", the
+// message as Dart's toString() prints it (dartString.ts), the time in the phone's time zone.
 //
 // - Debug builds keep info and above (LOG_LEVEL) and print them to the console: Metro, and logcat
 //   under ReactNativeJS, where Flutter's go under "flutter". Sentry records none of them: sentry_flutter
@@ -53,6 +54,11 @@ let silenced = false;
 /** For tests only: Jest runs as a debug build, and every request would print its response. */
 export function silenceLogForTesting(): void {
   silenced = true;
+}
+
+/** Whether developer-only traces (pairingLog.ts) run: debug builds, and not under Jest. */
+export function isDebugLogOn(): boolean {
+  return __DEV__ && !silenced;
 }
 
 /** sentry_flutter's DebugPrintIntegration, which SentryFlutter.init installs in release builds. */

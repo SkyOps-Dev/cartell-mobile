@@ -8,9 +8,10 @@
 import { skipWifiHandoff } from '../../../config/environment';
 import { WiFiForIoTPlugin } from '../../../services/wifiIot';
 import { hubSsidPrefix, hubWifiPassword } from './connectionConstants';
+import { pairingLog } from './pairingLog';
 import { getLogger } from '../../../utilities/logging';
 
-const log = getLogger('connect_hub/events.dart');
+const log = getLogger('hubWifi.ts');
 
 export const HubWifi = {
   /**
@@ -22,11 +23,20 @@ export const HubWifi = {
       log.i(`skipWifiHandoff: not joining the hub AP for ${macAddress}`);
       return;
     }
-    await WiFiForIoTPlugin.connect(`${hubSsidPrefix}${macAddress}`, {
-      password: hubWifiPassword,
-      security: 'WPA',
-      joinOnce: true,
-    });
+    const ssid = `${hubSsidPrefix}${macAddress}`;
+    pairingLog.joinStarted(ssid);
+    try {
+      const joined = await WiFiForIoTPlugin.connect(ssid, {
+        password: hubWifiPassword,
+        security: 'WPA',
+        joinOnce: true,
+      });
+      pairingLog.joinFinished(joined);
+      pairingLog.phoneAddressAfterJoin(joined);
+    } catch (error) {
+      pairingLog.joinFailed(error);
+      throw error;
+    }
   },
 
   /** Routes traffic over Wi-Fi rather than mobile data while on the hub's network. */
@@ -34,7 +44,12 @@ export const HubWifi = {
     if (skipWifiHandoff) {
       return;
     }
-    await WiFiForIoTPlugin.forceWifiUsage(use);
+    const done = await WiFiForIoTPlugin.forceWifiUsage(use);
+    const action = use ? 'tie traffic to Wi-Fi' : 'untie traffic';
+    pairingLog.line('BIND', `${done ? '✅' : '❌'} ${action}`);
+    if (use) {
+      pairingLog.addressAfterBind();
+    }
   },
 
   /** Leaves the hub's network, so the phone rejoins its own. */
@@ -43,7 +58,13 @@ export const HubWifi = {
       log.i('skipWifiHandoff: not leaving the hub AP');
       return;
     }
-    await WiFiForIoTPlugin.disconnect();
+    const released = await WiFiForIoTPlugin.disconnect();
+    pairingLog.line(
+      'LEAVE',
+      released
+        ? "✅ told the phone we are done with the hub's Wi-Fi"
+        : '⚠️ nothing to leave',
+    );
   },
 
   /** Whether the phone holds a Wi-Fi connection; false when skipping (nothing to leave). */

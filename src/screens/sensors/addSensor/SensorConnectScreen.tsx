@@ -62,7 +62,7 @@ import { ambientTextStyle, merge, toRN } from '../../../theme/typography';
 import type { AddSensorData } from './AddSensor';
 import { getLogger } from '../../../utilities/logging';
 
-const log = getLogger('02_sensor_connect_screen.dart');
+const log = getLogger('SensorConnectScreen.tsx');
 
 const HUB_NOT_CONNECTED =
   'Hub is not connected. Reconnect it, wait 15 seconds, and then try again.';

@@ -16,7 +16,7 @@ import { DartDateTime } from '../utilities/dartDateTime';
 import { dartString } from '../utilities/dartString';
 import { getLogger } from '../utilities/logging';
 
-const log = getLogger('generic_bloc.dart');
+const log = getLogger('genericBloc.ts');
 
 let lastTimestamp = 0;
 
